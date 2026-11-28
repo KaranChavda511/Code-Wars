@@ -13,6 +13,9 @@ const playerSchema = new mongoose.Schema({
     },
   ],
   ranking: Number,
+  // Forfeit: a player who leaves an active game keeps their past submissions but cannot submit again.
+  left: { type: Boolean, default: false },
+  leftAt: Date,
 });
 
 const multiplayerSessionSchema = new mongoose.Schema({

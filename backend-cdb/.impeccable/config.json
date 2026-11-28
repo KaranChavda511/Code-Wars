@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-11-09T15:49:01.338Z",
+        "reason": "user approved the Final Arena design (docs/design-directions/final-arena.html), whose type system specifies Geist / Unbounded / Geist Mono"
+      }
+    ]
+  }
+}

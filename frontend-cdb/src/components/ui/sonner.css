@@ -1,0 +1,135 @@
+/*
+ * Sonner toasts as Arena toasts: a dark surface in both themes (--toast-* tokens), a 1 px inner
+ * highlight, and a 32 px tinted icon tile per type, so titles line up whatever the icon.
+ * The .cdb-toaster prefix out-ranks the layout styles Sonner injects at runtime.
+ * Colour variables are passed inline from sonner.jsx (Sonner's theme rules would win here).
+ */
+.cdb-toaster[data-sonner-toaster] {
+  font-family: var(--font-ui);
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] {
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--toast-border);
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  box-shadow:
+    inset 0 1px 0 var(--toast-highlight),
+    0 18px 36px -18px var(--toast-drop);
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-content] {
+  gap: 2px;
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-title] {
+  color: var(--toast-text);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--toast-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Icon tile: fixed size, so the text column aligns across types. */
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-icon] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--toast-neutral-bg);
+  color: var(--toast-neutral-fg);
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-icon] > * {
+  flex: none;
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-icon] svg {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.cdb-toaster [data-sonner-toast][data-type='success'] [data-icon] {
+  background: var(--toast-ok-bg);
+  color: var(--toast-ok-fg);
+}
+
+.cdb-toaster [data-sonner-toast][data-type='error'] [data-icon] {
+  background: var(--toast-err-bg);
+  color: var(--toast-err-fg);
+}
+
+.cdb-toaster [data-sonner-toast][data-type='info'] [data-icon],
+.cdb-toaster [data-sonner-toast][data-type='loading'] [data-icon] {
+  background: var(--toast-info-bg);
+  color: var(--toast-info-fg);
+}
+
+.cdb-toaster [data-sonner-toast][data-type='warning'] [data-icon] {
+  background: var(--toast-warn-bg);
+  color: var(--toast-warn-fg);
+}
+
+/* Sonner's own loader is replaced by our icon; keep its wrapper from collapsing the tile. */
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-icon] .sonner-loader {
+  position: static;
+  transform: none;
+}
+
+/* Action / cancel buttons (toast('…', { action: { label, onClick } })) */
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-button] {
+  height: 30px;
+  margin-left: auto;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--toast-info-fg);
+  color: var(--toast-bg);
+  font-size: 13px;
+  font-weight: 600;
+  align-self: center;
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-button][data-cancel] {
+  background: var(--toast-neutral-bg);
+  color: var(--toast-text);
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-button]:focus-visible,
+.cdb-toaster [data-sonner-toast]:focus-visible {
+  outline: 2px solid var(--toast-info-fg);
+  outline-offset: 2px;
+}
+
+.cdb-toaster [data-sonner-toast][data-styled='true'] [data-close-button] {
+  background: var(--toast-bg);
+  border-color: var(--toast-border);
+  color: var(--toast-muted);
+}
+
+.cdb-toast-spin {
+  animation: cdb-toast-spin 0.9s linear infinite;
+}
+
+@keyframes cdb-toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdb-toast-spin {
+    animation: none;
+  }
+}

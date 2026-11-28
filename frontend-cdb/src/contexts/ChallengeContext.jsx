@@ -1,75 +1,60 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import API from '../services/api.js';
-import { toast } from 'react-hot-toast';
+import { describeLoadError } from '../services/errors.js';
+import { queryKeys, useChallengesQuery } from '../hooks/queries.js';
+import { useAuth } from './AuthContext.jsx';
 
-const ChallengeContext = createContext();
+const ChallengeContext = createContext(null);
 
+/**
+ * The challenge list (GET /challenges, with your myStatus when signed in) from the shared query
+ * cache: instant on revisits, refreshed in the background, keyed by user so a sign-in reloads it.
+ */
 export const ChallengeProvider = ({ children }) => {
-  const [challenges, setChallenges] = useState([]);
-  const [currentChallenge, setCurrentChallenge] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const { user } = useAuth();
+  const userId = user?.id ?? user?._id ?? null;
+  const queryClient = useQueryClient();
+  const query = useChallengesQuery(userId);
 
-  const fetchChallenges = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const { data } = await API.get('/challenges');
-      setChallenges(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Error while fetching challenges:', err);
-      setChallenges([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const challenges = useMemo(() => query.data ?? [], [query.data]);
+  // Pages show this in an error card with a retry (no toast as well, so one failure is reported once).
+  const loadError = query.isError && !query.data ? describeLoadError(query.error, 'Failed to load challenges') : null;
+  const { refetch } = query;
 
-  const getChallengeById = useCallback(async (id) => {
-    try {
-      const { data } = await API.get(`/challenges/${id}`);
-      setCurrentChallenge(data);
-      return data;
-    } catch (error) {
-      toast.error('Failed to load challenge');
-      return null;
-    }
-  }, []);
+  const reloadChallenges = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
-  const createChallenge = async (challengeData) => {
-    try {
-      const { data } = await API.post('/challenges', challengeData);
-      const created = data.challenge ?? data;
-      setChallenges((prev) => [...prev, created]);
-      toast.success('Challenge created successfully');
-      return created;
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to create challenge');
-      throw error;
-    }
-  };
-
-  useEffect(() => {
-    fetchChallenges();
-  }, [fetchChallenges]);
-
-  const filteredChallenges =
-    filter === 'all' ? challenges : challenges.filter((c) => c.difficulty === filter);
-
-  return (
-    <ChallengeContext.Provider
-      value={{
-        challenges: filteredChallenges,
-        currentChallenge,
-        isLoading,
-        filter,
-        setFilter,
-        getChallengeById,
-        createChallenge,
-        refreshChallenges: fetchChallenges,
-      }}
-    >
-      {children}
-    </ChallengeContext.Provider>
+  /**
+   * One challenge with its public test cases (cached). Resolves to the challenge, or `null` when it
+   * does not exist (404 / invalid id). Any other failure rejects, so the caller can show it with a retry.
+   */
+  const getChallengeById = useCallback(
+    (id) =>
+      queryClient.fetchQuery({
+        queryKey: queryKeys.challenge(id),
+        queryFn: async ({ signal }) => {
+          try {
+            const { data } = await API.get(`/challenges/${id}`, { signal });
+            return data;
+          } catch (error) {
+            const status = error?.response?.status;
+            if (status === 404 || status === 400) return null;
+            throw error;
+          }
+        },
+        staleTime: 30_000,
+      }),
+    [queryClient]
   );
+
+  const value = useMemo(
+    () => ({ challenges, isLoading: query.isPending, loadError, reloadChallenges, getChallengeById }),
+    [challenges, query.isPending, loadError, reloadChallenges, getChallengeById]
+  );
+
+  return <ChallengeContext.Provider value={value}>{children}</ChallengeContext.Provider>;
 };
 
 export const useChallenges = () => {

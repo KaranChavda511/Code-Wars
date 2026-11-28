@@ -1,0 +1,2075 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CDB Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<script>
+/* Single source of truth for colour. The CSS variables, the palette table, the contrast checks
+   and the ECharts themes are all generated from this object. */
+window.TOKENS = {
+  light: {
+    bg: '#F3F5F8', surface: '#FFFFFF', surface2: '#F7F9FB', surface3: '#ECEFF4',
+    border: '#E1E6ED', borderStrong: '#C6CED9', control: '#838E9F',
+    text: '#0D1520', muted: '#3D4A5C', subtle: '#566275',
+    accent: '#6A0DAD', accentHover: '#560A8C', onAccent: '#FFFFFF', accentText: '#5E0C9C', accentSoft: '#F2EBFB', ring: '#6A0DAD',
+    success: '#0B7041', successSoft: '#E5F4EC', danger: '#B01E35', dangerSoft: '#FBEBEE', warn: '#8A4B00', warnSoft: '#FBF1DF',
+    editor: '#FFFFFF', editorLine: '#F6F2FD', kw: '#6A0DAD', fn: '#0B5F86', str: '#8A4B00', num: '#0B7041', com: '#566275',
+    chart1: '#6A0DAD', chart2: '#0B6E78', chart3: '#A04A04', chartNeutral: '#A7B1BF',
+    heat0: '#ECEFF4', heat1: '#DCCDF3', heat2: '#BB97E8', heat3: '#8F4FD6', heat4: '#6A0DAD',
+    shadowPop: '0 12px 32px rgba(13,21,32,.14), 0 2px 6px rgba(13,21,32,.06)', backdrop: 'rgba(13,21,32,.42)'
+  },
+  dark: {
+    bg: '#0A0E14', surface: '#10151D', surface2: '#151B25', surface3: '#1B2230',
+    border: '#222B38', borderStrong: '#344052', control: '#5D6A7E',
+    text: '#E5EAF1', muted: '#A6B1C1', subtle: '#8A97A9',
+    accent: '#7C3AED', accentHover: '#6D28D9', onAccent: '#FFFFFF', accentText: '#BBA2FF', accentSoft: '#221A38', ring: '#BBA2FF',
+    success: '#4CC98A', successSoft: '#10291E', danger: '#FF8597', dangerSoft: '#33151C', warn: '#F2B55C', warnSoft: '#2E2210',
+    editor: '#0C1118', editorLine: '#161D29', kw: '#BBA2FF', fn: '#7CC7F2', str: '#F2B55C', num: '#7FD8A6', com: '#8A97A9',
+    chart1: '#A98BFF', chart2: '#4FC7D0', chart3: '#F0A15A', chartNeutral: '#46536A',
+    heat0: '#1B2230', heat1: '#2E2552', heat2: '#4A3990', heat3: '#7558D0', heat4: '#A98BFF',
+    shadowPop: '0 12px 32px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35)', backdrop: 'rgba(3,5,8,.62)'
+  }
+};
+(function () {
+  var kebab = function (k) { return k.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase(); };
+  var css = '';
+  ['light', 'dark'].forEach(function (m) {
+    css += ':root[data-theme="' + m + '"]{color-scheme:' + m + ';';
+    Object.keys(TOKENS[m]).forEach(function (k) { css += '--' + kebab(k) + ':' + TOKENS[m][k] + ';'; });
+    css += '}';
+  });
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  var mode = null;
+  try { mode = localStorage.getItem('cdb-a-theme'); } catch (e) {}
+  if (mode !== 'light' && mode !== 'dark') mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', mode);
+})();
+</script>
+<style>
+:root{--sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'IBM Plex Mono',ui-monospace,'Cascadia Mono',Consolas,monospace}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 13px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,dl,dd,pre{margin:0}
+a{color:var(--accent-text);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.subtle{color:var(--subtle)}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i-sm{width:14px;height:14px}
+svg.i-xs{width:12px;height:12px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ───────── Document chrome ───────── */
+.doc-top{position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--border)}
+.doc-top-in{max-width:1560px;margin:0 auto;padding:0 32px;height:48px;display:flex;align-items:center;gap:12px}
+.doc-top .t1{font-weight:600;font-size:13.5px}
+.doc-top .t2{color:var(--subtle);font-size:12px}
+.doc-nav{margin-left:auto;display:flex;gap:2px}
+.doc-nav a{color:var(--muted);height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:4px;font-weight:500;font-size:12.5px}
+.doc-nav a:hover{background:var(--surface-3);color:var(--text);text-decoration:none}
+.doc{max-width:1560px;margin:0 auto;padding:0 32px 120px}
+.intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:48px;padding:40px 0 40px;border-bottom:1px solid var(--border)}
+.eyebrow{font:500 12px var(--mono);color:var(--accent-text);margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.intro h1{font-size:40px;line-height:1.05;font-weight:600;letter-spacing:-.025em}
+.lede{font-size:15px;line-height:1.65;color:var(--muted);margin-top:16px;max-width:70ch}
+.facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:0;margin-top:24px;border:1px solid var(--border);border-radius:6px;background:var(--surface);width:max-content;max-width:100%}
+.facts > div{padding:10px 16px;border-left:1px solid var(--border)}
+.facts > div:first-child{border-left:0}
+.facts dt{font-size:11.5px;color:var(--subtle)}
+.facts dd{font:500 12.5px var(--mono);color:var(--text)}
+.proscons{display:grid;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:6px;overflow:hidden;align-self:start}
+.proscons > div{background:var(--surface);padding:16px 18px}
+.proscons h3{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.proscons h3 svg{color:var(--subtle)}
+.proscons ul{padding-left:18px;color:var(--muted);display:grid;gap:6px}
+.proscons li::marker{color:var(--subtle)}
+.sec{padding-top:56px}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.sec-n{font:500 13px var(--mono);color:var(--subtle)}
+.sec-h h2{font-size:24px;font-weight:600;letter-spacing:-.015em}
+.sec-h p{color:var(--subtle);margin-left:auto;max-width:64ch;text-align:right}
+.ds-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.ds-card{grid-column:span 12;background:var(--surface);border:1px solid var(--border);border-radius:6px;min-width:0}
+.ds-card.s6{grid-column:span 6}
+.ds-card.s4{grid-column:span 4}
+.ds-card.s8{grid-column:span 8}
+.ds-card > header{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border-bottom:1px solid var(--border)}
+.ds-card > header h3{font-size:13px;font-weight:600}
+.ds-card > header .note{margin-left:auto;color:var(--subtle);font-size:12px}
+.ds-body{padding:16px}
+.ds-sub{font-size:11.5px;color:var(--subtle);margin:0 0 8px;font-weight:500}
+.ds-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ds-stack{display:grid;gap:18px}
+
+/* palette */
+.pal-wrap{display:grid;grid-template-columns:1fr 1fr}
+.pal-wrap > div + div{border-left:1px solid var(--border)}
+.pal-title{display:flex;align-items:center;gap:8px;padding:12px 16px 8px;font-weight:600}
+.pal-title .mini{display:inline-flex;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px var(--border-strong)}
+.pal-title .mini i{width:14px;height:14px}
+.pal{width:100%;border-collapse:collapse;font-size:12px}
+.pal th{text-align:left;font-weight:500;color:var(--subtle);height:30px;padding:0 10px;border-bottom:1px solid var(--border);border-top:1px solid var(--border);background:var(--surface-2);white-space:nowrap}
+.pal td{height:30px;padding:0 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.pal td:nth-child(4){white-space:normal;color:var(--muted)}
+.pal tr:last-child td{border-bottom:0}
+.sw{display:block;width:30px;height:18px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.35)}
+.aa{display:inline-block;font:500 11px/16px var(--mono);padding:0 5px;border-radius:3px;white-space:nowrap}
+.aa.pass{background:var(--success-soft);color:var(--success)}
+.aa.fail{background:var(--danger-soft);color:var(--danger)}
+.aa.na{background:var(--surface-3);color:var(--subtle)}
+.matrix-wrap{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.matrix{border-collapse:collapse;font-size:12px;width:100%}
+.matrix th,.matrix td{border:1px solid var(--border);padding:0;height:34px;text-align:center}
+.matrix th{font-weight:500;color:var(--subtle);background:var(--surface-2);padding:0 6px;white-space:nowrap}
+.matrix td .cell{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;font:500 12px/1.2 var(--mono)}
+.matrix td .cell small{font:500 10px var(--mono);opacity:.9}
+.matrix-sum{margin-top:12px;font-size:12px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+
+/* type + spacing */
+.type-row{display:grid;grid-template-columns:150px minmax(0,1fr) 170px;gap:16px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--border)}
+.type-row:last-child{border-bottom:0}
+.type-row .tn{font-size:12px;color:var(--muted);font-weight:500}
+.type-row .tm{font:400 11.5px var(--mono);color:var(--subtle);text-align:right}
+.sp-row{display:grid;grid-template-columns:28px 40px minmax(0,1fr);gap:12px;align-items:center;height:26px}
+.sp-row i{display:block;height:10px;background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--ring);border-radius:1px}
+.sp-row .num{font-size:12px;color:var(--muted)}
+.rad-row{display:flex;gap:16px;flex-wrap:wrap}
+.rad{display:grid;gap:6px;justify-items:center;font-size:12px;color:var(--muted)}
+.rad i{width:64px;height:44px;border:1px solid var(--control);background:var(--surface-2)}
+.sizes{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:12px;margin-top:4px}
+.sizes dt{font-family:var(--mono);color:var(--text)}
+.sizes dd{color:var(--muted)}
+
+/* ───────── Components ───────── */
+.kbd{display:inline-flex;align-items:center;justify-content:center;height:18px;min-width:18px;padding:0 4px;border:1px solid var(--border-strong);border-radius:3px;background:var(--surface-2);color:var(--muted);font:500 10.5px/1 var(--mono);white-space:nowrap}
+.keys{display:inline-flex;gap:3px;align-items:center}
+.btn{--h:32px;height:var(--h);padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:4px;border:1px solid transparent;font:500 13px/1 var(--sans);cursor:pointer;white-space:nowrap;user-select:none;position:relative;text-decoration:none;transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease}
+.btn:hover{text-decoration:none}
+.btn-sm{--h:28px;padding:0 10px;font-size:12.5px}
+.btn-xs{--h:24px;padding:0 8px;font-size:12px;gap:4px}
+.btn-icon{width:var(--h);padding:0}
+.btn-primary{background:var(--accent);color:var(--on-accent)}
+.btn-primary:hover,.btn-primary.is-hover{background:var(--accent-hover)}
+.btn-primary:active,.btn-primary.is-active{background:var(--accent-hover);box-shadow:inset 0 2px 0 rgba(0,0,0,.25)}
+.btn-primary .kbd{background:transparent;border-color:rgba(255,255,255,.45);color:var(--on-accent)}
+.btn-secondary{background:var(--surface);border-color:var(--border-strong);color:var(--text)}
+.btn-secondary:hover,.btn-secondary.is-hover{background:var(--surface-2);border-color:var(--control)}
+.btn-secondary:active,.btn-secondary.is-active{background:var(--surface-3);box-shadow:inset 0 1px 0 rgba(0,0,0,.06)}
+.btn-ghost{background:transparent;color:var(--muted)}
+.btn-ghost:hover,.btn-ghost.is-hover{background:var(--surface-3);color:var(--text)}
+.btn-ghost:active,.btn-ghost.is-active{background:var(--border)}
+.btn-danger{background:var(--surface);border-color:var(--border-strong);color:var(--danger)}
+.btn-danger:hover,.btn-danger.is-hover{background:var(--danger-soft);border-color:var(--danger)}
+.btn-danger:active,.btn-danger.is-active{background:var(--danger-soft);box-shadow:inset 0 2px 0 rgba(0,0,0,.08)}
+.btn:focus-visible,.btn.is-focus{outline:2px solid var(--ring);outline-offset:2px}
+.btn:disabled,.btn.is-disabled{background:var(--surface-3);border-color:transparent;color:var(--subtle);cursor:not-allowed;box-shadow:none}
+.btn:disabled .kbd{border-color:var(--border-strong);color:var(--subtle);background:transparent}
+.btn.is-loading{cursor:progress}
+.spin{width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.state-tbl{border-collapse:collapse;width:100%}
+.state-tbl th{font-size:11.5px;font-weight:500;color:var(--subtle);text-align:left;padding:0 12px 8px 0;white-space:nowrap}
+.state-tbl td{padding:6px 12px 6px 0;vertical-align:middle}
+.state-tbl td:first-child{font-size:12px;color:var(--muted);width:90px}
+
+.field{display:grid;gap:4px;min-width:0}
+.field > .lbl{font-size:12px;color:var(--muted);font-weight:500}
+.help{font-size:11.5px;color:var(--subtle)}
+.help.err{color:var(--danger)}
+.input{height:32px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;background:var(--surface);border:1px solid var(--control);border-radius:4px;color:var(--subtle);transition:border-color .12s,box-shadow .12s;min-width:0;cursor:text}
+.input input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);height:100%;font-size:13px;padding:0}
+.input input::placeholder{color:var(--subtle);opacity:1}
+.input input::-webkit-search-cancel-button{display:none}
+.input:hover,.input.is-hover{border-color:var(--muted)}
+.input:focus-within,.input.is-focus{border-color:var(--ring);box-shadow:0 0 0 1px var(--ring)}
+.input.is-error{border-color:var(--danger)}
+.input.is-error:focus-within{box-shadow:0 0 0 1px var(--danger)}
+.input.is-disabled{background:var(--surface-3);border-color:var(--border-strong);cursor:not-allowed}
+.input input:disabled{cursor:not-allowed;color:var(--subtle)}
+.input-sm{height:28px}
+.input-sm input{font-size:12.5px}
+.select{position:relative;display:inline-flex;min-width:0}
+.select select{appearance:none;-webkit-appearance:none;height:32px;width:100%;padding:0 28px 0 10px;border:1px solid var(--control);border-radius:4px;background:var(--surface);color:var(--text);font-size:13px;cursor:pointer}
+.select select:hover,.select.is-hover select{border-color:var(--muted)}
+.select select:focus-visible,.select.is-focus select{outline:none;border-color:var(--ring);box-shadow:0 0 0 1px var(--ring)}
+.select select:disabled{background:var(--surface-3);border-color:var(--border-strong);color:var(--subtle);cursor:not-allowed}
+.select svg{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--subtle)}
+.select-sm select{height:26px;font-size:12px;padding:0 24px 0 8px}
+.select-sm svg{right:6px}
+.cb{appearance:none;-webkit-appearance:none;width:14px;height:14px;border:1px solid var(--control);border-radius:3px;background:var(--surface);display:inline-grid;place-content:center;margin:0;cursor:pointer;vertical-align:middle;flex:none}
+.cb:hover{border-color:var(--muted)}
+.cb:checked{background:var(--accent);border-color:var(--accent)}
+.cb:checked::after{content:'';width:8px;height:4px;border:2px solid var(--on-accent);border-top:0;border-right:0;transform:translate(0,-1px) rotate(-45deg)}
+.cb:disabled{background:var(--surface-3);border-color:var(--border-strong);cursor:not-allowed}
+.cb:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
+.tabs{display:flex;align-items:stretch;height:36px;border-bottom:1px solid var(--border);flex:none}
+.tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.tab:hover,.tab.is-hover{color:var(--text)}
+.tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--ring)}
+.tab:focus-visible,.tab.is-focus{outline:2px solid var(--ring);outline-offset:-5px;border-radius:5px}
+.tab:disabled{color:var(--subtle);cursor:not-allowed}
+.tab .cnt{font:500 10.5px/16px var(--mono);color:var(--muted);background:var(--surface-3);padding:0 5px;border-radius:3px}
+.tab[aria-selected="true"] .cnt{background:var(--accent-soft);color:var(--accent-text)}
+.seg{display:inline-flex;padding:2px;background:var(--surface-3);border-radius:5px;gap:2px;flex:none}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:3px;background:transparent;color:var(--muted);font-weight:500;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--border-strong)}
+.seg button:focus-visible{outline:2px solid var(--ring);outline-offset:0}
+.seg .cnt{font:500 11px var(--mono);color:var(--subtle)}
+.seg button[aria-pressed="true"] .cnt,.seg button[aria-selected="true"] .cnt{color:var(--accent-text)}
+
+.chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border-radius:3px;font:500 11.5px/1 var(--sans);white-space:nowrap;flex:none}
+.chip svg.i{width:12px;height:12px;stroke-width:2}
+.chip-easy,.chip-ok{background:var(--success-soft);color:var(--success)}
+.chip-medium,.chip-warn{background:var(--warn-soft);color:var(--warn)}
+.chip-hard,.chip-bad{background:var(--danger-soft);color:var(--danger)}
+.chip-cat{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--muted)}
+.chip-n{background:var(--surface-3);color:var(--muted)}
+.chip-acc{background:var(--accent-soft);color:var(--accent-text)}
+.chip-btn{appearance:none;border:0;cursor:pointer;height:24px;padding:0 8px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--muted)}
+.chip-btn:hover,.chip-btn.is-hover{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--control)}
+.chip-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--ring)}
+.chip-btn:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.chip-btn:disabled{background:var(--surface-3);box-shadow:none;color:var(--subtle);cursor:not-allowed}
+.meter{display:inline-flex;gap:1.5px;align-items:flex-end;height:9px}
+.meter i{width:2px;background:currentColor;opacity:.3;border-radius:1px}
+.meter i:nth-child(1){height:4px}
+.meter i:nth-child(2){height:6.5px}
+.meter i:nth-child(3){height:9px}
+.meter.m1 i:nth-child(1),.meter.m2 i:nth-child(-n+2),.meter.m3 i{opacity:1}
+
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+.tbl th{position:sticky;top:0;z-index:2;height:32px;padding:0 10px;text-align:left;font-weight:500;font-size:12px;color:var(--subtle);background:var(--surface-2);border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{height:32px;padding:0 10px;border-bottom:1px solid var(--border);white-space:nowrap;color:var(--text);background:var(--surface)}
+.tbl .r{text-align:right}
+.tbl .c{text-align:center}
+.tbl tbody tr:hover td,.tbl tr.is-hover td{background:var(--surface-2)}
+.tbl tr.is-selected td,.tbl tr.is-selected:hover td{background:var(--accent-soft)}
+.tbl tbody tr:focus-visible,.tbl tr.is-focus{outline:2px solid var(--ring);outline-offset:-2px}
+.tbl tbody tr:focus-visible td{background:var(--surface-2)}
+.th-sort{all:unset;display:inline-flex;align-items:center;gap:4px;cursor:pointer;border-radius:3px}
+.th-sort:hover{color:var(--text)}
+.th-sort:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.th-sort svg{opacity:.45}
+th[aria-sort] .th-sort{color:var(--text)}
+th[aria-sort] .th-sort svg{opacity:1;color:var(--accent-text)}
+.bar{display:inline-block;width:72px;height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden;vertical-align:middle;flex:none}
+.bar > i{display:block;height:100%;background:var(--chart-1);border-radius:2px}
+.cellbar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.cellbar .num{min-width:34px;text-align:right}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:6px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.ph{height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border)}
+.ph h3{font-size:12.5px;font-weight:600;white-space:nowrap}
+.ph .meta{color:var(--subtle);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .rr{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+.pb{padding:12px;min-height:0;flex:1}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px}
+.lg i.ln{height:2px;width:12px;border-radius:0}
+.card-i{display:block;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px;color:inherit;transition:border-color .12s,background-color .12s}
+.card-i:hover,.card-i.is-hover{border-color:var(--control);text-decoration:none;background:var(--surface-2)}
+.card-i:focus-visible,.card-i.is-focus{outline:2px solid var(--ring);outline-offset:2px}
+
+.tt{position:relative;display:inline-flex}
+.tip{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:var(--text);color:var(--surface);font:500 12px/1 var(--sans);padding:6px 8px;border-radius:4px;white-space:nowrap;display:flex;gap:8px;align-items:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease .25s,visibility 0s linear .37s;z-index:30}
+.tip .kbd{background:transparent;border-color:var(--subtle);color:var(--surface)}
+.tt:hover > .tip,.tt:focus-within > .tip,.tt.is-open > .tip{opacity:1;visibility:visible;transition-delay:.25s,0s}
+.tt.is-open > .tip{transition:none}
+.tip.right{left:calc(100% + 8px);bottom:auto;top:50%;transform:translateY(-50%)}
+.tip.below{bottom:auto;top:calc(100% + 6px)}
+.tip.end{left:auto;right:0;transform:none}
+
+.toasts{position:fixed;right:24px;bottom:24px;z-index:100;display:grid;gap:8px}
+.toast{width:360px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;box-shadow:var(--shadow-pop);color:var(--text)}
+.toast .ti{color:var(--success);margin-top:1px}
+.toast strong{font-weight:600;display:block;font-size:13px}
+.toast p{color:var(--muted);font-size:12px;margin-top:2px}
+.toast .tx{display:flex;gap:4px;align-items:center}
+.toast.enter{animation:toastIn .18s ease-out}
+@keyframes toastIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.toast.enter{animation:none}}
+dialog.dlg{border:1px solid var(--border-strong);border-radius:6px;padding:0;background:var(--surface);color:var(--text);width:420px;max-width:calc(100vw - 32px);box-shadow:var(--shadow-pop)}
+dialog.dlg::backdrop{background:var(--backdrop)}
+.dlg-card{border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);box-shadow:var(--shadow-pop);max-width:420px}
+.dlg-h{padding:16px 16px 4px;display:flex;gap:10px;align-items:flex-start}
+.dlg-h h4{font-size:14px;font-weight:600}
+.dlg-h svg{color:var(--warn);margin-top:2px}
+.dlg-b{padding:4px 16px 16px 42px;color:var(--muted);font-size:12.5px}
+.dlg-b b{color:var(--text);font-weight:600}
+.dlg-f{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--border);background:var(--surface-2);border-radius:0 0 6px 6px}
+
+/* ───────── Screen frames ───────── */
+.screen{margin-top:36px}
+.screen-h{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:baseline;margin-bottom:12px}
+.screen-h .sn{font:500 12.5px var(--mono);color:var(--subtle)}
+.screen-h h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.screen-h ul{grid-column:2;list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--muted);font-size:12.5px}
+.screen-h li b{color:var(--text);font-weight:600}
+.frame-wrap{position:relative;overflow:hidden;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg)}
+.frame{position:absolute;top:0;left:0;width:1440px;height:900px;transform-origin:0 0;background:var(--bg);overflow:hidden;font-size:13px}
+.frame *{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+.tbl.fixed{table-layout:fixed}
+.tbl.fixed td{overflow:hidden;text-overflow:ellipsis}
+.spark.spark-sm{height:40px}
+
+/* App shell */
+.app{display:grid;grid-template-columns:var(--rw,240px) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);height:100%;transition:grid-template-columns .18s ease}
+.app.collapsed{--rw:56px}
+@media (prefers-reduced-motion:reduce){.app{transition:none}}
+.rail{grid-row:1 / 3;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0}
+.rail-logo{height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 13px;border-bottom:1px solid var(--border);overflow:hidden}
+.logo-mark{width:28px;height:28px;border-radius:5px;background:var(--accent);color:var(--on-accent);font:600 10px/1 var(--mono);display:grid;place-items:center;letter-spacing:.02em;flex:none}
+.rail-brand{font-weight:600;font-size:13px;white-space:nowrap;line-height:1.2}
+.rail-brand small{display:block;font-weight:400;color:var(--subtle);font-size:11px}
+.rail-nav{padding:8px;display:flex;flex-direction:column;gap:2px;flex:1}
+.rail-sec{font-size:11px;color:var(--subtle);padding:12px 10px 4px;white-space:nowrap;font-weight:500}
+.rail-sec:first-child{padding-top:4px}
+.nav-item{height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:4px;color:var(--muted);font-weight:500;font-size:13px;white-space:nowrap;border:0;background:none;width:100%;text-align:left;cursor:pointer;position:relative;text-decoration:none}
+.nav-item:hover{background:var(--surface-3);color:var(--text);text-decoration:none}
+.nav-item.is-active{background:var(--accent-soft);color:var(--accent-text)}
+.nav-item .kh{margin-left:auto;display:inline-flex;gap:2px}
+.nav-item .badge{margin-left:auto;font:500 10.5px/16px var(--mono);padding:0 5px;border-radius:3px;background:var(--surface-3);color:var(--muted)}
+.nav-item .badge + .kh{margin-left:6px}
+.app:not(.collapsed) .nav-item .tip{display:none}
+.app.collapsed .nav-item{justify-content:center;padding:0}
+.app.collapsed .nav-item > .lbl,.app.collapsed .rail-sec,.app.collapsed .rail-brand,.app.collapsed .kh,.app.collapsed .nav-item .badge,.app.collapsed .ru-txt{display:none}
+.app.collapsed .rail-sep{display:block}
+.rail-sep{display:none;height:1px;background:var(--border);margin:6px 6px}
+.rail-foot{padding:8px;border-top:1px solid var(--border);display:grid;gap:2px}
+.rail-user{display:flex;align-items:center;gap:10px;padding:6px 6px;min-width:0}
+.app.collapsed .rail-user{justify-content:center;padding:6px 0}
+.ru-txt{line-height:1.25;min-width:0}
+.ru-txt b{display:block;font-weight:600;font-size:12.5px}
+.ru-txt span{font-size:11.5px;color:var(--subtle)}
+.topbar{display:grid;grid-template-columns:minmax(0,1fr) 380px minmax(0,1fr);align-items:center;gap:16px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border);min-width:0}
+.crumbs{display:flex;align-items:center;gap:6px;color:var(--subtle);font-size:12.5px;min-width:0;white-space:nowrap}
+.crumbs a{color:var(--muted)}
+.crumbs [aria-current]{color:var(--text);font-weight:600}
+.crumbs svg{color:var(--subtle)}
+.gsearch{height:30px}
+.top-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.score-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border:1px solid var(--border);border-radius:4px;font-size:12px;color:var(--subtle);white-space:nowrap}
+.score-pill b{font:500 12px var(--mono);color:var(--text)}
+.score-pill .sep{width:1px;height:12px;background:var(--border)}
+.av{width:24px;height:24px;border-radius:4px;background:var(--surface-3);color:var(--muted);font:600 9.5px/1 var(--mono);display:inline-grid;place-items:center;flex:none;letter-spacing:.02em}
+.av-you{background:var(--accent-soft);color:var(--accent-text)}
+.av-sm{width:20px;height:20px;font-size:8.5px;border-radius:3px}
+.av-lg{width:52px;height:52px;font-size:17px;border-radius:6px}
+.avs{display:inline-flex}
+.avs .av{box-shadow:0 0 0 2px var(--surface)}
+.avs .av + .av{margin-left:-4px}
+.content{min-height:0;min-width:0;overflow:hidden}
+.page-head{display:flex;align-items:center;gap:12px;min-height:32px;min-width:0}
+.page-head h1{font-size:18px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.page-head .meta{color:var(--subtle);font-size:12px;white-space:nowrap}
+.page-head .rr{margin-left:auto;display:flex;gap:8px;align-items:center}
+.statusbar{height:24px;display:flex;align-items:center;gap:16px;padding:0 12px;font:400 11.5px/1 var(--mono);color:var(--muted);background:var(--surface-2);border-top:1px solid var(--border);white-space:nowrap;min-width:0}
+.statusbar .sb-r{margin-left:auto;display:flex;gap:16px;align-items:center}
+.statusbar .ok{color:var(--success);display:inline-flex;gap:4px;align-items:center}
+.statusbar .item{display:inline-flex;gap:5px;align-items:center}
+.statusbar .kbd{height:16px;font-size:10px}
+
+/* Home */
+.home{display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100%;min-height:0}
+.home-main{padding:16px 20px 18px;display:grid;grid-template-rows:auto 228px 252px minmax(0,1fr);gap:12px;min-height:0;min-width:0}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.tile{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-width:0;min-height:0}
+.tile.span2{grid-column:span 2}
+.tile .lab{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--subtle);white-space:nowrap}
+.tile .lab b{color:var(--muted);font-weight:500}
+.big{font:500 28px/1.15 var(--mono);letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.big .unit{font:400 13px var(--sans);color:var(--subtle);margin-left:6px;letter-spacing:0}
+.t-sub{font-size:12px;color:var(--muted);white-space:nowrap}
+.t-split{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:end;flex:1;min-height:0}
+.spark{height:64px;min-width:0}
+.gaps{margin-top:auto;display:grid;gap:2px;font-size:12px;color:var(--muted)}
+.gaps .num{color:var(--text);font-weight:500}
+.vstrip{display:flex;gap:3px;margin-top:auto}
+.vstrip i{width:12px;height:12px;border-radius:2px}
+.vstrip i.ok{background:var(--success)}
+.vstrip i.bad{background:var(--danger)}
+.drows{display:grid;gap:5px;margin-top:auto}
+.drow{display:grid;grid-template-columns:54px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.drow .bar{width:100%}
+.drow .num{text-align:right;color:var(--text)}
+.row2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;min-height:0}
+.row3{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px;min-height:0}
+.chart{width:100%;height:100%;min-height:0}
+.diff-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.diff-tbl th{font-weight:500;color:var(--subtle);text-align:right;padding:0 0 4px 8px;white-space:nowrap}
+.diff-tbl th:first-child,.diff-tbl td:first-child{text-align:left;padding-left:0}
+.diff-tbl td{border-top:1px solid var(--border);height:26px;text-align:right;padding-left:8px}
+.act{border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.act-sec{padding:14px 16px;border-bottom:1px solid var(--border)}
+.act-sec.grow{flex:1;min-height:0;overflow:hidden;border-bottom:0}
+.act-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.act-h h3{font-size:12.5px;font-weight:600}
+.act-h .meta{color:var(--subtle);font-size:12px}
+.act-h .more{margin-left:auto;font-size:12px}
+.live{width:6px;height:6px;border-radius:50%;background:var(--success);flex:none}
+.next-t{font-size:16px;font-weight:600;margin-bottom:6px;letter-spacing:-.005em}
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin:10px 0}
+.kv > div{background:var(--surface);padding:6px 8px}
+.kv dt{font-size:11px;color:var(--subtle)}
+.kv dd{font:500 12.5px var(--mono)}
+.why{font-size:12px;color:var(--muted);margin-bottom:10px}
+.w100{width:100%}
+.room{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--border)}
+.room:first-of-type{border-top:0;padding-top:0}
+.room .rn{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.room .rm{font-size:11.5px;color:var(--subtle);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.room .btn{grid-row:1 / 3;grid-column:2;align-self:center}
+.slots{display:inline-flex;gap:2px;vertical-align:middle}
+.slots i{width:5px;height:10px;border-radius:1px;box-shadow:inset 0 0 0 1px var(--control)}
+.slots i.on{background:var(--chart-1);box-shadow:none}
+.solve{display:grid;grid-template-columns:20px minmax(0,1fr) auto 44px 44px;align-items:center;gap:8px;height:31px;border-top:1px solid var(--border);font-size:12.5px}
+.solve:first-of-type{border-top:0}
+.solve .u{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.solve .p{font:500 12px var(--mono);color:var(--success);text-align:right}
+.solve .d{font:400 11.5px var(--mono);color:var(--subtle);text-align:right}
+
+/* Challenges */
+.chx{padding:16px 20px 16px;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0}
+.chx-head{display:flex;align-items:center;gap:12px}
+.chx-head .ttl{display:flex;align-items:baseline;gap:8px}
+.chx-head .ttl h1{font-size:18px;font-weight:600}
+.chx-head .rr{margin-left:auto;display:flex;gap:8px;align-items:center}
+.ch-q{width:280px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:6px;overflow:hidden;flex:none}
+.strip > div{background:var(--surface);padding:10px 14px;display:grid;gap:4px;min-width:0}
+.strip .lab{font-size:12px;color:var(--subtle);display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.strip .v{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.strip .v b{font:500 20px/1.2 var(--mono)}
+.strip .v span{font-size:12px;color:var(--muted)}
+.stack{display:flex;height:6px;border-radius:2px;overflow:hidden;gap:1px;margin-top:4px}
+.stack i{display:block;height:100%}
+.ch-panel{flex:1;min-height:0}
+.tscroll{flex:1;min-height:0;overflow:auto}
+.tbl tr.filters th{top:32px;height:36px;background:var(--surface);font-weight:400;padding:0 6px}
+.tbl tr.filters th:first-child{padding-left:10px}
+.tbl tr.filters .input,.tbl tr.filters .select select{height:26px}
+.tbl tr.filters .input{font-size:12px}
+.tbl tr.filters .input input{font-size:12px}
+.tbl tr.filters .nofilter{color:var(--subtle);font-size:12px;padding-left:4px}
+.c-title .t{font-weight:500}
+.c-title .fn{font:400 11.5px var(--mono);color:var(--subtle);margin-left:8px}
+.st{display:inline-flex;color:var(--subtle);vertical-align:middle}
+.st.solved{color:var(--success)}
+.st.attempted{color:var(--warn)}
+.row-act{visibility:hidden}
+.tbl tbody tr:hover .row-act,.tbl tbody tr.is-selected .row-act,.tbl tbody tr:focus-within .row-act,.tbl tbody tr:focus-visible .row-act{visibility:visible}
+.tfoot{height:34px;flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;border-top:1px solid var(--border);font-size:12px;color:var(--subtle);background:var(--surface-2)}
+.tfoot b{color:var(--text);font-weight:500}
+.tfoot .rr{margin-left:auto;display:flex;align-items:center;gap:12px}
+.tfoot .rr span{display:inline-flex;gap:4px;align-items:center}
+
+/* Workspace */
+.ws{display:grid;grid-template-columns:400px minmax(0,1fr) 392px;grid-template-rows:minmax(0,1fr) 24px;height:100%}
+.ws .statusbar{grid-column:1 / -1}
+.pane{background:var(--surface);display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane-l{border-right:1px solid var(--border)}
+.pane-r{border-left:1px solid var(--border)}
+.pane .tabs{padding:0 6px;background:var(--surface)}
+.pane .tabs .tools{margin-left:auto;display:flex;align-items:center;gap:2px;padding-right:2px}
+.prob{padding:16px 20px 20px;overflow:auto;flex:1;min-height:0}
+.prob-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.prob-h h1{font-size:20px;font-weight:600;letter-spacing:-.015em}
+.prob-stats{display:flex;gap:16px;white-space:nowrap;margin:12px 0 16px;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:12px;color:var(--subtle)}
+.prob-stats b{font:500 12.5px var(--mono);color:var(--text);margin-left:4px}
+.prose{display:grid;gap:12px;font-size:13.5px;line-height:1.6;color:var(--text)}
+.prose code{font:400 12.5px var(--mono);background:var(--surface-3);padding:1px 4px;border-radius:3px}
+.prose h4{font-size:12.5px;font-weight:600;margin-top:4px}
+.ex{font:400 12.5px/1.65 var(--mono);background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:8px 12px;white-space:pre-wrap;color:var(--text)}
+.ex b{font-weight:500;color:var(--muted)}
+.cons{font:400 12.5px/1.8 var(--mono);padding-left:18px}
+.cons li::marker{color:var(--subtle)}
+.cons sup{font-size:9.5px;line-height:0;vertical-align:5px}
+.hintbox{margin-top:18px;border:1px solid var(--border);border-radius:6px}
+.hint{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:12.5px;color:var(--muted)}
+.hint + .hint{border-top:1px solid var(--border)}
+.hint .btn{margin-left:auto}
+.editor{background:var(--editor);display:flex;flex-direction:column;min-width:0;min-height:0}
+.ftabs{height:36px;display:flex;align-items:stretch;background:var(--surface-2);border-bottom:1px solid var(--border);flex:none}
+.ftab{display:flex;align-items:center;gap:8px;padding:0 12px;font:400 12.5px var(--mono);color:var(--muted);border-right:1px solid var(--border);cursor:pointer;white-space:nowrap;background:transparent;border-top:0;border-left:0;border-bottom:0}
+.ftab:hover{color:var(--text)}
+.ftab svg{color:var(--subtle)}
+.ftab.is-active{background:var(--editor);color:var(--text);box-shadow:inset 0 2px 0 var(--ring);margin-bottom:-1px}
+.ftab.is-active svg.fi{color:var(--accent-text)}
+.ftab .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.ftab .ro{font:400 11px var(--sans);color:var(--subtle)}
+.ftools{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 8px}
+.code{flex:1;overflow:auto;padding:10px 0;font:400 13px/21px var(--mono);color:var(--text);min-height:0}
+.cl{display:flex;white-space:pre;min-height:21px}
+.cl .g{width:52px;flex:none;text-align:right;padding-right:18px;color:var(--subtle);user-select:none}
+.cl.cur{background:var(--editor-line)}
+.cl.cur .g{color:var(--text)}
+.caret{display:inline-block;width:2px;height:16px;background:var(--ring);vertical-align:-3px;margin-left:-1px}
+.tk-kw{color:var(--kw)}
+.tk-fn{color:var(--fn)}
+.tk-str{color:var(--str)}
+.tk-num{color:var(--num)}
+.tk-com{color:var(--com);font-style:italic}
+.ed-sub{flex:none;border-top:1px solid var(--border);background:var(--surface)}
+.res{flex:1;overflow:auto;min-height:0;padding:12px}
+.verdict{border:1px solid var(--border);border-radius:6px;padding:12px 14px;background:var(--success-soft)}
+.v-top{display:flex;align-items:center;gap:8px;color:var(--success)}
+.v-top svg{width:20px;height:20px}
+.v-t{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.v-pts{margin-left:auto;font:600 15px var(--mono);color:var(--success)}
+.v-meta{display:flex;gap:14px;margin-top:6px;font-size:12px;color:var(--text)}
+.v-meta b{font-family:var(--mono);font-weight:500}
+.v-score{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.v-score b{color:var(--text);font:600 12.5px var(--mono)}
+.tcase{border:1px solid var(--border);border-radius:6px;margin-top:8px;background:var(--surface)}
+.tc-h{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;font-size:12.5px;font-weight:500}
+.tc-h > svg{color:var(--success)}
+.tc-h .rr{margin-left:auto;color:var(--success);font-size:12px;font-weight:500}
+.tc-io{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;padding:0 12px 10px;font-size:12px}
+.tc-io dt{color:var(--subtle)}
+.tc-io dd{font:400 12px var(--mono);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-note{padding:0 12px 10px;font-size:12px;color:var(--subtle)}
+.prev{margin-top:14px}
+.prev-h{font-size:12px;color:var(--subtle);font-weight:500;margin-bottom:4px}
+.prev-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;height:30px;border-top:1px solid var(--border);font-size:12px}
+.prev-r .num{color:var(--muted)}
+
+/* Leaderboard */
+.lbx{display:grid;grid-template-columns:minmax(0,1fr) 492px;height:100%;min-height:0}
+.lb-main{padding:16px 20px 16px;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.lb-panel{flex:1;min-height:0}
+.lb-you td{background:var(--accent-soft)!important}
+.lb-pin{flex:none;border-top:1px solid var(--border-strong)}
+.lb-pin table td{border-bottom:0}
+.rk{font:500 12px var(--mono);color:var(--muted)}
+.rk.top{color:var(--text);font-weight:600}
+.pl{display:flex;align-items:center;gap:8px}
+.pl .nm{font-weight:500}
+.sdot{width:8px;height:8px;border-radius:2px;flex:none}
+.cmp{border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.cmp-h{display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-bottom:1px solid var(--border);flex:none}
+.cmp-h h2{font-size:14px;font-weight:600}
+.cmp-h .meta{font-size:12px;color:var(--subtle)}
+.cmp-chips{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;flex:none}
+.pchip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 8px;border:1px solid var(--border-strong);border-radius:4px;font-size:12px;font-weight:500;background:var(--surface)}
+.pchip .num{color:var(--subtle);font-weight:400;font-size:11.5px}
+.pchip button{all:unset;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:3px;color:var(--subtle);cursor:pointer}
+.pchip button:hover{background:var(--surface-3);color:var(--text)}
+.pchip button:focus-visible{outline:2px solid var(--ring)}
+.cmp-sec{padding:12px 16px 4px;flex:none}
+.cmp-sec h3{font-size:12.5px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+.cmp-sec h3 span{font-weight:400;color:var(--subtle);font-size:11.5px}
+.cmp-chart{height:226px}
+.cmp-radar{height:214px}
+.cmp-tbl{margin:4px 16px 0;border-collapse:collapse;font-size:12px;width:calc(100% - 32px)}
+.cmp-tbl th{font-weight:500;color:var(--subtle);height:28px;text-align:right;padding:0 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+.cmp-tbl td{height:27px;text-align:right;padding:0 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cmp-tbl th:first-child,.cmp-tbl td:first-child{text-align:left;font-family:var(--sans);color:var(--muted);padding-left:0}
+.cmp-tbl td.best{font-weight:600;color:var(--text)}
+.cmp-tbl td{color:var(--muted)}
+
+/* Profile */
+.prof{padding:16px 20px 18px;display:grid;grid-template-rows:auto auto 262px minmax(0,1fr);gap:12px;height:100%;min-height:0}
+.prof-head{display:flex;align-items:center;gap:20px;padding:14px 16px;flex-direction:row}
+.prof-id{display:flex;align-items:center;gap:14px;min-width:0}
+.prof-id h1{font-size:20px;font-weight:600;letter-spacing:-.015em}
+.prof-id .subtle{font-size:12px}
+.kpis{display:flex;margin-left:auto;border-left:1px solid var(--border)}
+.kpis > div{padding:0 18px;border-right:1px solid var(--border);display:grid;gap:2px}
+.kpis dt{font-size:11.5px;color:var(--subtle);white-space:nowrap}
+.kpis dd{font:500 20px/1.2 var(--mono);white-space:nowrap}
+.kpis dd small{font:400 12px var(--sans);color:var(--subtle);margin-left:3px}
+.badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badges .lab{font-size:12px;color:var(--subtle);margin-right:4px}
+.bdg{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:4px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--border-strong);font-size:12px;font-weight:500}
+.bdg svg{color:var(--accent-text)}
+.bdg.locked{background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--subtle);font-weight:400}
+.bdg.locked svg{color:var(--subtle)}
+.pg1{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;min-height:0}
+.pg2{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,.85fr) minmax(0,1.3fr);gap:12px;min-height:0}
+.heat-lg{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;color:var(--subtle)}
+.heat-lg i{width:10px;height:10px;border-radius:2px}
+.rec{margin-top:4px}
+.rec-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--border);font-size:12px}
+.rec-r b{font-weight:500}
+
+/* Lobby */
+.lob{display:grid;grid-template-columns:minmax(0,1fr) 344px;height:100%;min-height:0}
+.lob-main{padding:16px 20px 18px;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px;min-height:0;min-width:0}
+.lob-side{border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.rules{display:grid;gap:10px;font-size:12.5px;color:var(--muted)}
+.rules div{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;align-items:start}
+.rules svg{color:var(--subtle);margin-top:2px}
+.rules b{color:var(--text);font-weight:500}
+.rnds{display:flex;gap:4px;flex-wrap:wrap}
+.win{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap}
+.win b{color:var(--text);font-weight:500}
+.win.you b{color:var(--accent-text)}
+.win + .win::before{content:'';width:1px;height:10px;background:var(--border-strong);margin-right:6px}
+
+/* Game room */
+.gr{display:grid;grid-template-rows:56px minmax(0,1fr) 24px;height:100%;min-height:0}
+.gbar{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:20px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.gb-round{display:grid;line-height:1.2;padding-right:20px;border-right:1px solid var(--border)}
+.gb-round span{font-size:11.5px;color:var(--subtle)}
+.gb-round b{font:500 15px var(--mono)}
+.gb-ch{display:flex;align-items:center;gap:10px;min-width:0}
+.gb-ch b{font-size:15px;font-weight:600;white-space:nowrap}
+.gb-timer{position:relative;display:flex;gap:8px;padding:0 20px;border-left:1px solid var(--border);border-right:1px solid var(--border);height:100%;align-items:center}
+.gb-timer .t{font:500 26px/1 var(--mono);letter-spacing:-.02em}
+.gb-timer .subtle{font-size:12px;line-height:1.3}
+.gb-r{display:flex;align-items:center;gap:8px}
+.gb-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--surface-3)}
+.gb-prog i{display:block;height:100%;background:var(--ring)}
+.gr-body{display:grid;grid-template-columns:360px minmax(0,1fr) 352px;min-height:0}
+.console{padding:8px 12px 10px;font:400 12px/1.7 var(--mono)}
+.console .ch{display:flex;align-items:center;gap:8px;font:500 12px var(--sans);color:var(--muted);margin-bottom:4px}
+.console .bad{color:var(--danger);display:flex;align-items:center;gap:6px}
+.console .dim{color:var(--subtle)}
+.stand{display:grid;grid-template-columns:20px 24px minmax(0,1fr) auto;align-items:center;gap:8px;height:40px;padding:0 16px;border-top:1px solid var(--border);font-size:12.5px}
+.stand .rk{text-align:center}
+.stand .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stand .nm small{color:var(--subtle);font-weight:400;margin-left:6px;font-size:11.5px}
+.feed{flex:1;min-height:0;overflow:auto}
+.ev{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 16px;border-top:1px solid var(--border);font-size:12.5px}
+.ev .tm{font:400 11.5px/1.6 var(--mono);color:var(--subtle)}
+.ev .d{color:var(--muted);font-size:12px;margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ev .d2{color:var(--subtle);font-size:12px;margin-top:3px}
+.side-h{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;flex:none}
+.side-h h3{font-size:12.5px;font-weight:600}
+.side-h .meta{font-size:12px;color:var(--subtle)}
+.side-h .rr{margin-left:auto}
+
+/* Nav-rail specimen */
+.rail-spec{display:flex;gap:24px;align-items:flex-start}
+.chrome-spec{border:1px solid var(--border);border-radius:6px;overflow:visible}
+.chrome-spec .topbar{grid-template-columns:auto minmax(0,1fr) auto;height:44px;border-radius:6px 6px 0 0}
+.chrome-spec .gsearch{max-width:300px;justify-self:center;width:100%}
+.chrome-spec .statusbar{border-radius:0 0 6px 6px}
+.chrome-mid{height:72px;background:var(--editor);display:flex;align-items:center;justify-content:center;color:var(--subtle);font-size:12px}
+.rail-spec .app{height:452px;border:1px solid var(--border);border-radius:6px;overflow:visible;grid-template-rows:44px minmax(0,1fr);grid-template-columns:var(--rw,240px)}
+.rail-spec .rail{border-right:0;border-radius:6px}
+.rail-spec .cap{font-size:11.5px;color:var(--subtle);margin-top:8px;font-family:var(--mono)}
+
+.chart-swatches{display:grid;gap:12px}
+.cs-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.cs-row .lbl{width:92px;color:var(--subtle)}
+.cs{display:inline-flex;align-items:center;gap:6px;font:400 11.5px var(--mono)}
+.cs i{width:22px;height:12px;border-radius:2px}
+.ramp{display:inline-flex;border-radius:3px;overflow:hidden}
+.ramp i{width:28px;height:14px}
+.err-box{padding:12px;border:1px solid var(--danger);border-radius:6px;background:var(--danger-soft);color:var(--danger);margin:16px 0}
+</style>
+</head>
+<body>
+<header class="doc-top">
+  <div class="doc-top-in">
+    <span class="logo-mark" aria-hidden="true">CDB</span>
+    <span class="t1">Command Center</span>
+    <span class="t2">Direction A · design proposal for Code Debugging Battle</span>
+    <nav class="doc-nav" aria-label="Sections">
+      <a href="#system">Design system</a>
+      <a href="#screens">Screens</a>
+    </nav>
+    <div class="seg" role="group" aria-label="Colour theme">
+      <button type="button" data-mode="light"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>Light</button>
+      <button type="button" data-mode="dark"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Dark</button>
+    </div>
+  </div>
+</header>
+
+<main class="doc">
+  <section class="intro" aria-labelledby="concept-title">
+    <div>
+      <div class="eyebrow"><span>Direction A</span><span class="subtle">/</span><span class="subtle">app shell · tables · panels</span></div>
+      <h1 id="concept-title">A · Command Center</h1>
+      <p class="lede">Command Center treats CDB as a working tool rather than a game. Every page sits in one shell: a collapsible icon rail on the left, a slim bar with breadcrumbs and global search on top, and on wide screens a right-hand activity rail with live rooms and recent solves. The content is sortable tables, compact panels and ECharts set in IBM Plex, with monospaced tabular numbers so scores and percentages line up. Violet appears only where you can act or where you are: the primary button, the selected row, your own line in a chart. That keeps a dense screen calm. It suits players who come back daily to check their rank, pick the next unsolved challenge and grind, and admins get the same shell for free.</p>
+      <dl class="facts">
+        <div><dt>Type</dt><dd>IBM Plex Sans / Mono</dd></div>
+        <div><dt>Accent</dt><dd>#6A0DAD · #7C3AED</dd></div>
+        <div><dt>Radius</dt><dd>4 controls · 6 panels</dd></div>
+        <div><dt>Density</dt><dd>32 px rows and controls</dd></div>
+      </dl>
+    </div>
+    <div class="proscons">
+      <div>
+        <h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Why pick it</h3>
+        <ul>
+          <li>A returning player sees everything on one screen: score, the gap to the next rank, the next challenge and the open rooms.</li>
+          <li>It scales with content. Tables sort, filter and save views, so 44 challenges or 400 read the same way.</li>
+          <li>The three-pane workspace matches VS Code habits: file tabs, a status bar and Ctrl+Enter to run.</li>
+          <li>Cheap to build on the current React app: one shell, one table component, one ECharts theme.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Watch out for</h3>
+        <ul>
+          <li>It can feel cold to brand-new players. The first visit needs a strong empty state, not empty tables.</li>
+          <li>Lots of 12–13 px text. Check it on a 1366 px laptop and at 125% Windows scaling.</li>
+          <li>Desktop-first. The three-column shell needs its own phone layout, not a squeeze.</li>
+          <li>With 44 challenges and 39 players some charts are sparse; they read better as the data grows.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="system" aria-labelledby="sys-title">
+    <div class="sec-h"><span class="sec-n">01</span><h2 id="sys-title">Design system</h2><p>Every colour below is generated from one token object. Contrast ratios are measured live in the browser with the WCAG 2.x formula.</p></div>
+    <div class="ds-grid" id="ds-grid">
+      <article class="ds-card">
+        <header><h3>Palette</h3><span class="note">Cool slate neutrals, one violet accent. Ratio = the text pairing named in the row.</span></header>
+        <div class="pal-wrap" id="palette"></div>
+      </article>
+      <article class="ds-card">
+        <header><h3>Text pairings</h3><span class="note" id="matrix-note"></span></header>
+        <div class="ds-body"><div class="matrix-wrap" id="matrix"></div><div class="matrix-sum" id="matrix-sum"></div></div>
+      </article>
+      <article class="ds-card s6">
+        <header><h3>Type scale</h3><span class="note">IBM Plex Sans for UI, IBM Plex Mono for every number and all code</span></header>
+        <div class="ds-body" style="padding-top:4px;padding-bottom:4px">
+          <div class="type-row"><span class="tn">KPI number</span><span class="num" style="font-size:28px;font-weight:500;letter-spacing:-.02em">145 <span style="font:400 13px var(--sans);color:var(--subtle)">pts</span></span><span class="tm">Mono 500 · 28/32</span></div>
+          <div class="type-row"><span class="tn">Page title</span><span style="font-size:20px;font-weight:600;letter-spacing:-.015em">Leaderboard</span><span class="tm">Sans 600 · 20/28</span></div>
+          <div class="type-row"><span class="tn">Page heading</span><span style="font-size:18px;font-weight:600">Challenges</span><span class="tm">Sans 600 · 18/24</span></div>
+          <div class="type-row"><span class="tn">Panel title</span><span style="font-size:12.5px;font-weight:600">Platform activity · last 90 days</span><span class="tm">Sans 600 · 12.5/16</span></div>
+          <div class="type-row"><span class="tn">Problem text</span><span style="font-size:13.5px;line-height:1.6">Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target.</span><span class="tm">Sans 400 · 13.5/21.6</span></div>
+          <div class="type-row"><span class="tn">UI / table</span><span style="font-size:12.5px">Hash Map · 4 tests · 2 hidden</span><span class="tm">Sans 400 · 12.5/16</span></div>
+          <div class="type-row"><span class="tn">Label / meta</span><span style="font-size:12px;color:var(--subtle)">Solved by · Acceptance · Last active</span><span class="tm">Sans 400 · 12/16</span></div>
+          <div class="type-row"><span class="tn">Code</span><span class="mono" style="font-size:13px"><span class="tk-kw">const</span> seen = <span class="tk-kw">new</span> <span class="tk-fn">Map</span>();</span><span class="tm">Mono 400 · 13/21</span></div>
+          <div class="type-row"><span class="tn">Numerals</span><span class="num" style="font-size:12.5px">0.72 ms &nbsp; 43% &nbsp; +20 &nbsp; #17 / 39</span><span class="tm">Mono tabular · 12.5</span></div>
+        </div>
+      </article>
+      <article class="ds-card s6">
+        <header><h3>Spacing, radius, sizes</h3><span class="note">4 px base grid</span></header>
+        <div class="ds-body ds-stack">
+          <div>
+            <p class="ds-sub">Spacing</p>
+            <div class="sp-row"><span class="num">4</span><i style="width:4px"></i><span class="subtle" style="font-size:12px">icon gap</span></div>
+            <div class="sp-row"><span class="num">8</span><i style="width:8px"></i><span class="subtle" style="font-size:12px">control gap</span></div>
+            <div class="sp-row"><span class="num">12</span><i style="width:12px"></i><span class="subtle" style="font-size:12px">panel gap</span></div>
+            <div class="sp-row"><span class="num">16</span><i style="width:16px"></i><span class="subtle" style="font-size:12px">panel pad</span></div>
+            <div class="sp-row"><span class="num">20</span><i style="width:20px"></i><span class="subtle" style="font-size:12px">page pad</span></div>
+            <div class="sp-row"><span class="num">32</span><i style="width:32px"></i><span class="subtle" style="font-size:12px">section</span></div>
+          </div>
+          <div>
+            <p class="ds-sub">Radius</p>
+            <div class="rad-row">
+              <div class="rad"><i style="border-radius:2px"></i><span class="num">2 · bars</span></div>
+              <div class="rad"><i style="border-radius:3px"></i><span class="num">3 · chips, kbd</span></div>
+              <div class="rad"><i style="border-radius:4px"></i><span class="num">4 · controls</span></div>
+              <div class="rad"><i style="border-radius:6px"></i><span class="num">6 · panels</span></div>
+            </div>
+          </div>
+          <div>
+            <p class="ds-sub">Fixed sizes</p>
+            <dl class="sizes">
+              <dt>1 px</dt><dd>hairlines everywhere; no drop shadows on resting surfaces</dd>
+              <dt>20 / 24 / 28 / 32</dt><dd>chip · compact button · filter control · default control and table row</dd>
+              <dt>36 / 44</dt><dd>pane header and tab strip · top bar</dd>
+              <dt>56 / 240</dt><dd>icon rail collapsed · expanded</dd>
+              <dt>320–490</dt><dd>right-hand activity rail and compare panel</dd>
+            </dl>
+          </div>
+        </div>
+      </article>
+
+      <article class="ds-card">
+        <header><h3>Buttons</h3><span class="note">Forced states on the left; the last row is live: hover it, Tab to it, press it</span></header>
+        <div class="ds-body">
+          <table class="state-tbl">
+            <thead><tr><th></th><th>Default</th><th>Hover</th><th>Focus-visible</th><th>Active</th><th>Disabled</th><th>Loading</th></tr></thead>
+            <tbody id="btn-states"></tbody>
+          </table>
+          <div class="ds-row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+            <span class="ds-sub" style="margin:0 6px 0 0">Live</span>
+            <button class="btn btn-primary" type="button" data-toast="accepted">Submit</button>
+            <span class="tt"><button class="btn btn-secondary" type="button" id="live-run"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>Run<span class="keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">↵</kbd></span></button><span class="tip" role="tooltip">Check your code against the examples</span></span>
+            <button class="btn btn-ghost" type="button">Browse challenges</button>
+            <button class="btn btn-danger" type="button">Leave room</button>
+            <button class="btn btn-secondary btn-sm" type="button">Small 28</button>
+            <button class="btn btn-secondary btn-xs" type="button">Compact 24</button>
+            <span class="tt"><button class="btn btn-ghost btn-icon" type="button" aria-label="Collapse sidebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button><span class="tip" role="tooltip">Collapse sidebar <kbd class="kbd">[</kbd></span></span>
+            <button class="btn btn-primary" type="button" disabled>Submit</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Inputs, select, checkbox</h3><span class="note">Control boundary meets 3:1</span></header>
+        <div class="ds-body" style="display:grid;grid-template-columns:1fr 1fr;gap:14px 16px">
+          <label class="field"><span class="lbl">Default</span><span class="input"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Filter title or function"><kbd class="kbd">F</kbd></span></label>
+          <label class="field"><span class="lbl">Hover</span><span class="input is-hover"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Filter title or function"></span></label>
+          <label class="field"><span class="lbl">Focus</span><span class="input is-focus"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" value="two sum"></span></label>
+          <label class="field"><span class="lbl">Room name</span><span class="input is-error"><input type="text" value="" placeholder="Evening arrays scrim" aria-invalid="true"></span><span class="help err">Give the room a name so players can find it.</span></label>
+          <label class="field"><span class="lbl">Disabled</span><span class="input is-disabled"><input type="text" value="5 players (maximum)" disabled></span><span class="help">Rooms hold up to 5 players.</span></label>
+          <label class="field"><span class="lbl">Category</span><span class="select"><select><option>All categories</option><option>Arrays</option><option>Hash Map</option><option>Dynamic Programming</option></select><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label>
+          <label class="field"><span class="lbl">Select · focus</span><span class="select is-focus"><select><option>Medium</option></select><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label>
+          <label class="field"><span class="lbl">Select · disabled</span><span class="select"><select disabled><option>JavaScript</option></select><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label>
+          <div class="field" style="grid-column:1 / -1"><span class="lbl">Checkbox</span>
+            <div class="ds-row" style="font-size:12.5px">
+              <label class="ds-row" style="gap:6px"><input class="cb" type="checkbox">Unchecked</label>
+              <label class="ds-row" style="gap:6px"><input class="cb" type="checkbox" checked>Compare</label>
+              <label class="ds-row" style="gap:6px;color:var(--subtle)"><input class="cb" type="checkbox" disabled>Compare up to 3</label>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Tabs and saved views</h3><span class="note">Underline tabs for panes, segmented for views</span></header>
+        <div class="ds-body ds-stack">
+          <div>
+            <p class="ds-sub">Pane tabs · selected, hover, focus-visible, disabled</p>
+            <div class="tabs" role="tablist" aria-label="Result tabs" data-tabs>
+              <button class="tab" role="tab" aria-selected="true">Tests<span class="cnt">4</span></button>
+              <button class="tab is-hover" role="tab" aria-selected="false">Console</button>
+              <button class="tab is-focus" role="tab" aria-selected="false">Submissions<span class="cnt">3</span></button>
+              <button class="tab" role="tab" aria-selected="false" disabled>Solutions</button>
+            </div>
+          </div>
+          <div>
+            <p class="ds-sub">Saved views (live)</p>
+            <div class="seg" role="tablist" aria-label="Saved views" data-seg>
+              <button type="button" role="tab" aria-selected="true">All <span class="cnt">44</span></button>
+              <button type="button" role="tab" aria-selected="false">Unsolved <span class="cnt">28</span></button>
+              <button type="button" role="tab" aria-selected="false">Hard <span class="cnt">4</span></button>
+            </div>
+          </div>
+          <div>
+            <p class="ds-sub">File tabs (editor)</p>
+            <div class="ftabs" style="border:1px solid var(--border);border-radius:4px 4px 0 0">
+              <button class="ftab is-active" type="button"><svg class="i i-sm fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/></svg>twoSum.js<span class="dot" title="Unsaved changes"></span></button>
+              <button class="ftab" type="button"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>examples.json<span class="ro">read-only</span></button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Badges and chips</h3><span class="note">Difficulty carries a 3-step meter so it never relies on colour alone</span></header>
+        <div class="ds-body ds-stack" id="chips-spec"></div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Table rows</h3><span class="note">32 px rows, hairline separators, mono numbers right-aligned</span></header>
+        <div class="ds-body" style="padding:0">
+          <table class="tbl" id="rows-spec"></table>
+        </div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Cards and panels</h3><span class="note">Panels are flat; only overlays get a shadow</span></header>
+        <div class="ds-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="cards-spec"></div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Toast, dialog, tooltip</h3><span class="note">Buttons open the real thing</span></header>
+        <div class="ds-body ds-stack">
+          <div class="toast" style="box-shadow:none;width:100%">
+            <svg class="i ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            <div><strong>Accepted · +20 pts</strong><p>Two Sum passed 4 of 4 tests in 0.72 ms. Score 145 → 165.</p></div>
+            <button class="btn btn-ghost btn-xs btn-icon" type="button" aria-label="Dismiss"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          </div>
+          <div class="dlg-card" role="presentation">
+            <div class="dlg-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><h4>Reveal hint 1 of 2?</h4></div>
+            <div class="dlg-b">Each hint costs <b>5 points</b> from this challenge. You can't hide it again.</div>
+            <div class="dlg-f"><button class="btn btn-secondary btn-sm" type="button">Cancel</button><button class="btn btn-primary btn-sm" type="button">Reveal hint · −5 pts</button></div>
+          </div>
+          <div class="ds-row" style="padding-top:28px">
+            <button class="btn btn-secondary btn-sm" type="button" data-toast="accepted">Show toast</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-open-dialog>Open dialog</button>
+            <span class="tt is-open"><button class="btn btn-ghost btn-sm" type="button">Tooltip (pinned open)</button><span class="tip" role="tooltip">Run <span class="keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">↵</kbd></span></span></span>
+            <span class="tt"><button class="btn btn-ghost btn-sm" type="button">Hover me</button><span class="tip" role="tooltip">250 ms delay, no arrow</span></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Navigation rail</h3><span class="note">56 px icon rail expands to 240 px; press the toggle</span></header>
+        <div class="ds-body">
+          <div class="rail-spec" id="rail-spec"></div>
+        </div>
+      </article>
+
+      <article class="ds-card s6">
+        <header><h3>Top bar and status bar</h3><span class="note">44 px breadcrumbs + search · 24 px mono status bar</span></header>
+        <div class="ds-body ds-stack">
+          <div class="chrome-spec" id="chrome-spec"></div>
+          <dl class="sizes">
+            <dt>Breadcrumbs</dt><dd>Section › page › item. The last crumb is the page title; earlier crumbs are links.</dd>
+            <dt>Search</dt><dd>One global field for challenges, players and rooms. Press <kbd class="kbd">/</kbd> from anywhere.</dd>
+            <dt>Score pill</dt><dd>Your score and rank stay visible on every page, in mono.</dd>
+            <dt>Status bar</dt><dd>Only in editors: file, language, cursor, last run time and the run shortcut.</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="ds-card">
+        <header><h3>Chart theme</h3><span class="note">Registered as ECharts themes cdb-light and cdb-dark; charts are re-initialised when the theme changes</span></header>
+        <div class="ds-body" style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr);gap:20px;align-items:start">
+          <div><p class="ds-sub">Context bars + accent bars + rate line · last 30 days</p><div id="c-ds-1" style="height:200px"></div></div>
+          <div><p class="ds-sub">Categorical order · top 3 players, points from solves</p><div id="c-ds-2" style="height:200px"></div></div>
+          <div class="chart-swatches" id="chart-swatches"></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec" id="screens" aria-labelledby="scr-title">
+    <div class="sec-h"><span class="sec-n">02</span><h2 id="scr-title">Screens</h2><p>Each frame is a real 1440 × 900 desktop layout, scaled to fit. Every number, name and list comes from data.js, the seeded database export generated <span id="gen-at" class="num" style="white-space:nowrap"></span>.</p></div>
+    <div id="screen-list"></div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog class="dlg" id="hint-dialog" aria-labelledby="hint-dlg-title">
+  <div class="dlg-h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><h4 id="hint-dlg-title">Reveal hint 1 of 2?</h4></div>
+  <div class="dlg-b">Each hint costs <b>5 points</b> from this challenge. You can't hide it again.</div>
+  <form method="dialog" class="dlg-f"><button class="btn btn-secondary btn-sm" value="cancel">Cancel</button><button class="btn btn-primary btn-sm" value="reveal" autofocus>Reveal hint · −5 pts</button></form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+'use strict';
+const D = window.CDB_DATA;
+if (!D) {
+  document.getElementById('screen-list').innerHTML = '<div class="err-box">data.js did not load. Keep this file next to data.js in docs/design-directions/.</div>';
+  return;
+}
+let MODE = document.documentElement.getAttribute('data-theme') || 'light';
+const T = () => TOKENS[MODE];
+const P = D.profile, LB = D.leaderboard;
+const FONT = "'IBM Plex Sans', system-ui, sans-serif";
+const MONO = "'IBM Plex Mono', ui-monospace, monospace";
+
+/* ───────── helpers ───────── */
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const pad = (n) => String(n).padStart(2, '0');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ymd = (s) => String(s).slice(0, 10).split('-').map(Number);
+const fmtD = (s) => { const [, m, d] = ymd(s); return MON[m - 1] + ' ' + d; };
+const fmtDY = (s) => { const [y, m, d] = ymd(s); return MON[m - 1] + ' ' + d + ', ' + y; };
+const NOW = new Date(D.generatedAt);
+const ago = (iso) => {
+  const min = Math.max(1, Math.round((NOW - new Date(iso)) / 60000));
+  if (min < 60) return min + ' min ago';
+  const h = Math.round(min / 60);
+  if (h < 24) return h + ' h ago';
+  const d = Math.round(h / 24);
+  return d === 1 ? 'yesterday' : d + ' d ago';
+};
+const initials = (u) => {
+  const p = u.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (p.length > 1) return (p[0][0] + p[1][0]).toUpperCase();
+  return (p[0] || '?').slice(0, 2).toUpperCase();
+};
+const ME = 'demo_player';
+const av = (u, cls = '') => `<span class="av ${u === ME ? 'av-you' : ''} ${cls}" aria-hidden="true">${esc(initials(u))}</span>`;
+const lbOf = (u) => LB.find((r) => r.username === u);
+const PTS = { Easy: 10, Medium: 20, Hard: 30 };
+const DIFF_BY_PTS = { 10: 'Easy', 20: 'Medium', 30: 'Hard' };
+
+const ICONS = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
+  arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  arrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  arrowUpDown: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  circleCheck: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  circleX: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+  circleHalf: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
+  circleTodo: '<circle cx="12" cy="12" r="9" stroke-dasharray="2.5 3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
+  terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  fileCode: '<path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/>',
+  fileText: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  award: '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  columns: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>',
+  panelClose: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+  panelOpen: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
+  logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  compare: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  enter: '<polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>',
+  flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+  hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>'
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const kbd = (...k) => `<span class="keys">${k.map((x) => `<kbd class="kbd">${x}</kbd>`).join('')}</span>`;
+const diffChip = (d) => `<span class="chip chip-${d.toLowerCase()}"><span class="meter m${{ Easy: 1, Medium: 2, Hard: 3 }[d]}" aria-hidden="true"><i></i><i></i><i></i></span>${d}</span>`;
+const catChip = (c) => `<span class="chip chip-cat">${esc(c)}</span>`;
+const verdictChip = (v) => v === 'Accepted'
+  ? `<span class="chip chip-ok">${ic('check')}Accepted</span>`
+  : v === 'Working' ? `<span class="chip chip-n">${ic('clock')}Working</span>`
+  : `<span class="chip chip-bad">${ic('x')}${esc(v)}</span>`;
+
+/* ───────── derived data (all from data.js) ───────── */
+// demo_player's per-challenge status is not in the export, only per-category counts and recent
+// submissions. Known accepted titles come first, then the most-solved Easy challenges fill each
+// category's count.
+const KNOWN = new Set(P.recent.filter((r) => r.verdict === 'Accepted').map((r) => r.title));
+const SOLVED = new Set();
+P.byCategory.forEach((c) => {
+  const easy = D.challenges.filter((x) => x.category === c.name && x.difficulty === 'Easy');
+  const known = easy.filter((x) => KNOWN.has(x.title));
+  known.forEach((x) => SOLVED.add(x.title));
+  let need = c.solved - known.length;
+  easy.filter((x) => !KNOWN.has(x.title)).sort((a, b) => b.solvedBy - a.solvedBy).forEach((x) => { if (need > 0) { SOLVED.add(x.title); need--; } });
+});
+const WRONG = {};
+P.recent.forEach((r) => { if (r.verdict !== 'Accepted') WRONG[r.title] = (WRONG[r.title] || 0) + 1; });
+const CHS = D.challenges.map((c, i) => ({ ...c, id: i + 1, pts: PTS[c.difficulty], status: SOLVED.has(c.title) ? 'solved' : WRONG[c.title] ? 'attempted' : 'todo' }));
+const UNSOLVED = CHS.filter((c) => c.status !== 'solved').length;
+const RW = {};
+D.rooms.completed.forEach((r) => r.rounds.forEach((x) => { if (x.winner) RW[x.winner] = (RW[x.winner] || 0) + 1; }));
+const SOLVES = D.topHistory.flatMap((h) => h.points.map((p, i) => ({ u: h.username, date: p[0], pts: p[1] - (i ? h.points[i - 1][1] : 0) })))
+  .filter((s) => s.pts > 0).sort((a, b) => b.date.localeCompare(a.date) || b.pts - a.pts);
+const CAT_AVG = Object.fromEntries(D.categories.map((c) => {
+  const xs = D.challenges.filter((x) => x.category === c.name);
+  return [c.name, Math.round(sum(xs.map((x) => x.solvedBy)) / (xs.length * D.totals.users) * 100)];
+}));
+const DS = Object.fromEntries(D.difficultyStats.map((d) => [d.difficulty, d]));
+const D90 = { s: sum(D.daily.map((d) => d.submissions)), a: sum(D.daily.map((d) => d.accepted)) };
+const ME_LB = lbOf(ME);
+const TWO = CHS.find((c) => c.title === 'Two Sum');
+const LCP = CHS.find((c) => c.title === 'Longest Common Prefix');
+const myRooms = D.rooms.completed.filter((r) => r.players.includes(ME));
+const BADGES_ALL = [...new Set(LB.flatMap((r) => r.badges))];
+const rate = (a, b) => (b ? Math.round(a / b * 100) : 0);
+document.getElementById('gen-at').textContent = fmtDY(D.generatedAt) + ' ' + D.generatedAt.slice(11, 16) + ' UTC';
+
+/* ───────── contrast ───────── */
+const lum = (h) => {
+  h = h.replace('#', '');
+  const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const BGS = ['bg', 'surface', 'surface2', 'surface3', 'accentSoft'];
+const SW = [
+  ['bg', 'Canvas behind panels', 'bgfor', 'subtle'],
+  ['surface', 'Panels, tables, rail, inputs', 'bgfor', 'subtle'],
+  ['surface2', 'Table header, row hover, status bar', 'bgfor', 'subtle'],
+  ['surface3', 'Chips, tracks, disabled fills', 'bgfor', 'subtle'],
+  ['border', 'Hairlines and row separators', 'decor'],
+  ['borderStrong', 'Secondary button and chip edges', 'decor'],
+  ['control', 'Input, select and checkbox boundary', 'ui', 'surface'],
+  ['text', 'Primary text and numbers', 'worst'],
+  ['muted', 'Secondary text, nav labels', 'worst'],
+  ['subtle', 'Labels, meta, placeholders, axis labels', 'worst'],
+  ['accent', 'Primary button fill, checkbox', 'pair', 'onAccent'],
+  ['accentHover', 'Primary hover and pressed', 'pair', 'onAccent'],
+  ['accentText', 'Links, active nav, counts', 'worst'],
+  ['accentSoft', 'Selected row, active nav, your row', 'bgfor', 'subtle'],
+  ['ring', 'Focus ring, tab indicator, caret', 'ui', 'surface'],
+  ['success', 'Accepted, passed, Easy', 'worst'],
+  ['successSoft', 'Accepted / Easy chip fill', 'pair', 'success'],
+  ['warn', 'Attempted, Medium', 'worst'],
+  ['warnSoft', 'Medium chip fill', 'pair', 'warn'],
+  ['danger', 'Wrong answer, Hard', 'worst'],
+  ['dangerSoft', 'Wrong / Hard chip fill', 'pair', 'danger'],
+  ['chart1', 'Series 1: you, accepted', 'ui', 'surface'],
+  ['chart2', 'Series 2, rate lines', 'ui', 'surface'],
+  ['chart3', 'Series 3', 'ui', 'surface'],
+  ['chartNeutral', 'Context bars (always labelled)', 'decor']
+];
+const KEB = (k) => k.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
+function aaBadge(r, min) {
+  if (min === 0) return `<span class="aa na">decorative</span>`;
+  const ok = r >= min;
+  const lbl = min === 3 ? (ok ? 'UI 3:1 pass' : 'UI 3:1 fail') : (r >= 7 ? 'AAA' : ok ? 'AA pass' : 'AA fail');
+  return `<span class="aa ${ok ? 'pass' : 'fail'}">${lbl}</span>`;
+}
+function buildPalette() {
+  const el = document.getElementById('palette');
+  el.innerHTML = ['light', 'dark'].map((m) => {
+    const t = TOKENS[m];
+    const rows = SW.map(([k, role, kind, partner]) => {
+      let pair = '', r = 0, min = 4.5;
+      if (kind === 'bgfor') { r = ratio(t[partner], t[k]); pair = `${KEB(partner)} on it`; }
+      else if (kind === 'pair') { r = ratio(t[partner], t[k]); pair = `${KEB(partner)} on it`; }
+      else if (kind === 'worst') {
+        let w = 99, wb = '';
+        BGS.forEach((b) => { const x = ratio(t[k], t[b]); if (x < w) { w = x; wb = b; } });
+        r = w; pair = `on ${KEB(wb)} (worst)`;
+      } else if (kind === 'ui') { r = ratio(t[k], t[partner]); pair = `vs ${KEB(partner)}`; min = 3; }
+      else { r = ratio(t[k], t.surface); pair = 'vs surface'; min = 0; }
+      return `<tr><td><span class="sw" style="background:${t[k]}"></span></td><td class="mono">--${KEB(k)}</td><td class="mono">${t[k]}</td><td>${role}</td><td class="subtle">${pair}</td><td class="num r">${r.toFixed(2)}:1</td><td>${aaBadge(r, min)}</td></tr>`;
+    }).join('');
+    return `<div><div class="pal-title">${m === 'light' ? 'Light' : 'Dark'}<span class="mini">${['bg', 'surface', 'surface3', 'text', 'accent'].map((k) => `<i style="background:${t[k]}"></i>`).join('')}</span></div>
+      <table class="pal"><thead><tr><th></th><th>Token</th><th>Hex</th><th>Used for</th><th>Measured</th><th style="text-align:right">Ratio</th><th>WCAG</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }).join('');
+}
+function buildMatrix() {
+  const fgs = ['text', 'muted', 'subtle', 'accentText', 'success', 'warn', 'danger'];
+  const code = ['text', 'kw', 'fn', 'str', 'num', 'com'];
+  let total = 0, pass = 0, worst = { r: 99 };
+  const html = ['light', 'dark'].map((m) => {
+    const t = TOKENS[m];
+    const cell = (fg, bg) => {
+      const r = ratio(t[fg], t[bg]); total++; if (r >= 4.5) pass++;
+      if (r < worst.r) worst = { r, m, fg, bg };
+      return `<td style="background:${t[bg]};color:${t[fg]}"><span class="cell">${r.toFixed(1)}<small>${r >= 7 ? 'AAA' : r >= 4.5 ? 'AA' : 'FAIL'}</small></span></td>`;
+    };
+    const grid = `<table class="matrix" aria-label="${m} text pairings"><thead><tr><th>${m === 'light' ? 'Light' : 'Dark'}</th>${BGS.map((b) => `<th>${KEB(b)}</th>`).join('')}</tr></thead><tbody>${fgs.map((f) => `<tr><th>${KEB(f)}</th>${BGS.map((b) => cell(f, b)).join('')}</tr>`).join('')}</tbody></table>`;
+    const cgrid = `<table class="matrix" style="margin-top:10px" aria-label="${m} code pairings"><thead><tr><th>Code</th>${code.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${['editor', 'editorLine'].map((b) => `<tr><th>${KEB(b)}</th>${code.map((f) => cell(f, b)).join('')}</tr>`).join('')}<tr><th>on-accent</th>${['accent', 'accentHover'].map((b) => cell('onAccent', b)).join('')}<td colspan="${code.length - 2}" style="color:var(--subtle);font-size:11.5px">white label on primary fills</td></tr></tbody></table>`;
+    return `<div>${grid}${cgrid}</div>`;
+  }).join('');
+  document.getElementById('matrix').innerHTML = html;
+  document.getElementById('matrix-note').textContent = 'Every foreground used for text, on every surface it appears on';
+  document.getElementById('matrix-sum').innerHTML = `<span><b class="num" style="color:var(--text)">${pass} / ${total}</b> pairings pass AA (4.5:1)</span><span>Lowest: <span class="num">${worst.r.toFixed(2)}:1</span> · ${KEB(worst.fg)} on ${KEB(worst.bg)} (${worst.m})</span><span>Large text and non-text UI need only 3:1; hairlines are decorative by design.</span>`;
+}
+
+/* ───────── component sheet ───────── */
+function buildComponentSheet() {
+  const variants = [['Primary', 'btn-primary', 'Submit'], ['Secondary', 'btn-secondary', 'Run'], ['Ghost', 'btn-ghost', 'Reset code'], ['Danger', 'btn-danger', 'Leave room']];
+  const extra = (v) => (v === 'btn-secondary' ? ' ' + kbd('Ctrl', '↵') : '');
+  document.getElementById('btn-states').innerHTML = variants.map(([n, c, l]) => `<tr><td>${n}</td>
+    <td><button class="btn ${c}" type="button" tabindex="-1">${l}${extra(c)}</button></td>
+    <td><button class="btn ${c} is-hover" type="button" tabindex="-1">${l}${extra(c)}</button></td>
+    <td><button class="btn ${c} is-focus" type="button" tabindex="-1">${l}${extra(c)}</button></td>
+    <td><button class="btn ${c} is-active" type="button" tabindex="-1">${l}${extra(c)}</button></td>
+    <td><button class="btn ${c}" type="button" disabled>${l}</button></td>
+    <td><button class="btn ${c} is-loading" type="button" tabindex="-1" aria-busy="true"><span class="spin" aria-hidden="true"></span>${c === 'btn-primary' ? 'Submitting…' : c === 'btn-secondary' ? 'Running…' : c === 'btn-ghost' ? 'Resetting…' : 'Leaving…'}</button></td></tr>`).join('');
+
+  document.getElementById('chips-spec').innerHTML = `
+    <div><p class="ds-sub">Difficulty</p><div class="ds-row">${diffChip('Easy')}${diffChip('Medium')}${diffChip('Hard')}</div></div>
+    <div><p class="ds-sub">Category · points · role · counts</p><div class="ds-row">${catChip('Hash Map')}${catChip('Dynamic Programming')}<span class="chip chip-acc">+20 pts</span><span class="chip chip-n">${ic('shield')}admin</span><span class="chip chip-n">${ic('eyeOff')}2 hidden</span><span class="chip chip-n">${ic('bulb')}2 hints</span></div></div>
+    <div><p class="ds-sub">Verdicts and player status</p><div class="ds-row">${verdictChip('Accepted')}${verdictChip('Wrong answer')}${verdictChip('Working')}<span class="chip chip-warn">${ic('circleHalf')}Attempted</span><span class="chip chip-ok">${ic('circleCheck')}Solved</span></div></div>
+    <div><p class="ds-sub">Filter chips (live toggle): default, hover, pressed, focus-visible, disabled</p><div class="ds-row" data-chipgroup>
+      <button class="chip chip-btn" type="button" aria-pressed="false">Arrays</button>
+      <button class="chip chip-btn is-hover" type="button" aria-pressed="false">Strings</button>
+      <button class="chip chip-btn" type="button" aria-pressed="true">${ic('check')}Hash Map</button>
+      <button class="chip chip-btn" type="button" aria-pressed="false" style="outline:2px solid var(--ring);outline-offset:2px">Stack</button>
+      <button class="chip chip-btn" type="button" disabled>Graphs (0)</button></div></div>
+    <div><p class="ds-sub">Keyboard hints</p><div class="ds-row" style="font-size:12px;color:var(--muted)"><span class="ds-row" style="gap:6px">${kbd('/')} search</span><span class="ds-row" style="gap:6px">${kbd('[')} rail</span><span class="ds-row" style="gap:6px">${kbd('Ctrl', '↵')} run</span><span class="ds-row" style="gap:6px">${kbd('G', 'C')} challenges</span><span class="ds-row" style="gap:6px">${kbd('↑', '↓')} move</span></div></div>`;
+
+  const sample = ['Two Sum', 'Valid Parentheses', 'Coin Change', 'Climbing Stairs', 'Binary Search', 'Edit Distance', 'Reverse Words'].map((t) => CHS.find((c) => c.title === t));
+  const state = ['Selected', 'Hover', 'Focus-visible', 'Default', 'Default', 'Default', 'Default'];
+  const cls = ['is-selected', 'is-hover', 'is-focus', '', '', '', ''];
+  document.getElementById('rows-spec').innerHTML = `<thead><tr><th style="width:34px"></th><th style="width:34px"></th><th>State</th><th><button class="th-sort" type="button">Title ${ic('arrowUpDown', 'i-xs')}</button></th><th>Difficulty</th><th class="r" aria-sort="ascending"><button class="th-sort" type="button">Acceptance ${ic('arrowUp', 'i-xs')}</button></th><th class="r">Solved by</th></tr>
+    <tr class="filters"><th></th><th></th><th></th><th><span class="input input-sm">${ic('search', 'i-xs')}<input type="text" placeholder="Title or fn()" aria-label="Filter by title"></span></th><th><span class="select select-sm"><select aria-label="Filter difficulty"><option>Any</option><option>Easy</option><option>Medium</option><option>Hard</option></select>${ic('chevD', 'i-xs')}</span></th><th class="r"><span class="nofilter">accepted / attempts</span></th><th class="r"><span class="nofilter">of 39</span></th></tr></thead>
+    <tbody>${sample.map((c, i) => `<tr class="${cls[i]}" tabindex="0"><td><input class="cb" type="checkbox" ${i === 0 ? 'checked' : ''} aria-label="Select ${esc(c.title)}"></td><td><span class="st ${c.status}" title="${ST_ICON[c.status][1]}">${ic(ST_ICON[c.status][0])}</span></td><td class="subtle">${state[i]}</td><td><span style="font-weight:500">${esc(c.title)}</span></td><td>${diffChip(c.difficulty)}</td><td class="r"><span class="cellbar"><span class="bar" style="width:56px"><i style="width:${c.acceptance}%"></i></span><span class="num">${c.acceptance}%</span></span></td><td class="r num">${c.solvedBy}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('rows-spec').insertAdjacentHTML('afterend', `<div class="tfoot" style="border-radius:0 0 6px 6px">Status: ${ic('circleCheck', 'i-xs')} solved · ${ic('circleHalf', 'i-xs')} attempted · ${ic('circleTodo', 'i-xs')} not started<span class="rr"><span>${kbd('↑', '↓')} move</span><span>${kbd('↵')} open</span></span></div>`);
+
+  document.getElementById('cards-spec').innerHTML = `
+    <div style="display:grid;gap:4px;border:1px solid var(--border);border-radius:6px;padding:12px 14px;background:var(--surface)">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--subtle)"><span>Accuracy</span><span>all time</span></div>
+      <div class="big">${ME_LB.accuracy}<span class="unit">%</span></div>
+      <div class="t-sub">KPI tile · number in mono</div>
+    </div>
+    <a class="card-i" href="#s-workspace">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="font-weight:600">Two Sum</b>${diffChip('Medium')}</div>
+      <div style="font-size:12px;color:var(--muted)">Interactive card: hover lifts the edge, Tab shows the ring.</div>
+    </a>
+    <div class="panel" style="grid-column:1 / -1">
+      <div class="ph"><h3>Panel title</h3><span class="meta">meta · ${D.totals.challenges} challenges</span><span class="rr"><span class="lg"><i style="background:var(--chart-neutral)"></i>Submissions</span><span class="lg"><i style="background:var(--chart-1)"></i>Accepted</span></span></div>
+      <div class="pb" style="font-size:12px;color:var(--muted)">36 px header with title, meta and a right-aligned legend. 1 px border, 6 px radius, no shadow.</div>
+    </div>
+    <a class="card-i is-hover" href="#s-workspace" tabindex="-1"><b style="font-weight:600;font-size:12.5px">Forced hover</b></a>
+    <a class="card-i is-focus" href="#s-workspace" tabindex="-1"><b style="font-weight:600;font-size:12.5px">Forced focus-visible</b></a>`;
+
+  document.getElementById('rail-spec').innerHTML = `
+    <div><div class="app collapsed" data-rail-demo>${rail('challenges', true)}</div><div class="cap">56 px · collapsed</div></div>
+    <div><div class="app" data-rail-demo>${rail('challenges', false)}</div><div class="cap">240 px · expanded</div></div>`;
+  // pin one tooltip open on the collapsed specimen so the label behaviour is visible
+  const firstTip = document.querySelector('[data-rail-demo].collapsed .nav-item.is-active');
+  if (firstTip) firstTip.classList.add('is-open');
+  document.getElementById('chrome-spec').innerHTML = topbar(['Challenges', 'Hash Map', 'Two Sum']) +
+    `<div class="chrome-mid">editor area</div><footer class="statusbar"><span class="item">${ic('fileCode', 'i-xs')}twoSum.js</span><span>JavaScript</span><span>Ln 6, Col 31</span><span class="sb-r"><span class="ok">${ic('circleCheck', 'i-xs')}4/4 passed</span><span>0.72 ms</span><span class="item">${kbd('Ctrl', '↵')} Run</span></span></footer>`;
+
+  const t = T();
+  document.getElementById('chart-swatches').innerHTML = `
+    <div class="cs-row"><span class="lbl">Series order</span>${['chart1', 'chart2', 'chart3', 'chartNeutral'].map((k, i) => `<span class="cs"><i style="background:${t[k]}"></i>${i < 3 ? i + 1 : 'ctx'}</span>`).join('')}</div>
+    <div class="cs-row"><span class="lbl">Heat ramp</span><span class="ramp">${[0, 1, 2, 3, 4].map((i) => `<i style="background:${t['heat' + i]}"></i>`).join('')}</span><span class="subtle">0 → max</span></div>
+    <div class="cs-row"><span class="lbl">Rules</span><span style="color:var(--muted);line-height:1.5">Violet is always "you" or "accepted". Context series are slate. Axis labels in mono 10 px, dashed 1 px grid on the value axis only, no chart borders. Tooltips are surface cards with a hairline edge.</span></div>`;
+}
+
+/* ───────── app shell ───────── */
+const NAV = [
+  ['Practice', [['home', 'Home', 'home', ['G', 'H']], ['challenges', 'Challenges', 'list', ['G', 'C'], String(D.totals.challenges)]]],
+  ['Compete', [['multiplayer', 'Multiplayer', 'swords', ['G', 'M'], String(D.rooms.waiting.length)], ['leaderboard', 'Leaderboard', 'trophy', ['G', 'L']]]],
+  ['You', [['profile', 'Profile', 'user', ['G', 'P']]]]
+];
+function rail(active, collapsed) {
+  const groups = NAV.map(([sec, items], gi) => `${gi ? '<div class="rail-sep"></div>' : ''}<div class="rail-sec">${sec}</div>${items.map(([id, label, icon, keys, badge]) => `
+    <a class="nav-item tt ${id === active ? 'is-active' : ''}" href="#" ${id === active ? 'aria-current="page"' : ''} aria-label="${label}">${ic(icon)}<span class="lbl">${label}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="kh">${kbd(...keys)}</span><span class="tip right" role="tooltip">${label} ${kbd(...keys)}</span></a>`).join('')}`).join('');
+  return `<aside class="rail" aria-label="Main navigation">
+    <div class="rail-logo"><span class="logo-mark" aria-hidden="true">CDB</span><span class="rail-brand">Code Debugging Battle<small>JavaScript challenges</small></span></div>
+    <nav class="rail-nav">${groups}</nav>
+    <div class="rail-foot">
+      <button class="nav-item tt" type="button" data-rail-toggle aria-label="${collapsed ? 'Expand sidebar' : 'Collapse sidebar'}" aria-expanded="${!collapsed}">${ic(collapsed ? 'panelOpen' : 'panelClose')}<span class="lbl">Collapse</span><span class="kh">${kbd('[')}</span><span class="tip right" role="tooltip">Expand ${kbd('[')}</span></button>
+      <div class="rail-user">${av(ME)}<span class="ru-txt"><b>${ME}</b><span>player · ${ME_LB.score} pts</span></span></div>
+    </div>
+  </aside>`;
+}
+function topbar(crumbs, extra = '') {
+  return `<header class="topbar">
+    <nav class="crumbs" aria-label="Breadcrumb">${crumbs.map((c, i) => (i < crumbs.length - 1 ? `<a href="#">${esc(c)}</a>${ic('chevR', 'i-xs')}` : `<span aria-current="page">${esc(c)}</span>`)).join('')}</nav>
+    <label class="input gsearch">${ic('search', 'i-sm')}<input type="search" placeholder="Search challenges, players, rooms" aria-label="Search challenges, players, rooms">${kbd('/')}</label>
+    <div class="top-right">${extra}<span class="score-pill" title="Your score and global rank"><b>${ME_LB.score}</b> pts<span class="sep"></span>rank <b>#${ME_LB.rank}</b></span>${av(ME)}</div>
+  </header>`;
+}
+const shell = (active, collapsed, crumbs, body, extra) => `<div class="app ${collapsed ? 'collapsed' : ''}">${rail(active, collapsed)}${topbar(crumbs, extra)}<div class="content">${body}</div></div>`;
+
+/* ───────── code highlighting ───────── */
+function hl(line) {
+  const re = /(\/\/.*$)|("[^"]*"|'[^']*')|\b(function|const|let|for|of|if|return|new|while)\b|\b(\d+)\b|\.([A-Za-z_$][\w$]*)(?=\()|\b([A-Za-z_$][\w$]*)(?=\()/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    if (m[1]) out += `<span class="tk-com">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="tk-str">${esc(m[2])}</span>`;
+    else if (m[3]) out += `<span class="tk-kw">${m[3]}</span>`;
+    else if (m[4]) out += `<span class="tk-num">${m[4]}</span>`;
+    else if (m[5]) out += `.<span class="tk-fn">${m[5]}</span>`;
+    else if (m[6]) out += `<span class="tk-fn">${m[6]}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+const codeBlock = (src, cur, caretAt) => `<div class="code" role="textbox" aria-multiline="true" aria-label="Code editor">${src.split('\n').map((l, i) => `<div class="cl ${i + 1 === cur ? 'cur' : ''}"><span class="g">${i + 1}</span><span>${hl(l)}${i + 1 === cur && caretAt ? '<span class="caret" aria-hidden="true"></span>' : ''}</span></div>`).join('')}</div>`;
+
+/* ───────── screen 1 · home ───────── */
+function scrHome() {
+  const ahead = LB.find((r) => r.rank === ME_LB.rank - 1);
+  const top10 = LB.find((r) => r.rank === 10);
+  const last12 = P.recent.slice(0, 12);
+  const acc12 = last12.filter((r) => r.verdict === 'Accepted').length;
+  const lastSolve = P.scoreHistory[P.scoreHistory.length - 1][0];
+  const twoWrong = P.recent.filter((r) => r.title === 'Two Sum' && r.verdict !== 'Accepted').map((r) => fmtD(r.at));
+  const body = `<div class="home">
+    <section class="home-main">
+      <div class="page-head"><h1>Overview</h1><span class="meta">Signed in as ${ME} · data as of ${fmtD(D.generatedAt)}, ${D.generatedAt.slice(11, 16)} UTC</span>
+        <div class="rr"><a class="btn btn-secondary btn-sm" href="#s-challenges">${ic('list', 'i-sm')}Browse challenges ${kbd('G', 'C')}</a><a class="btn btn-secondary btn-sm" href="#s-lobby">${ic('swords', 'i-sm')}Find a room</a></div></div>
+      <div class="bento">
+        <div class="tile span2"><div class="lab"><span>Score</span><span>${P.scoreHistory.length} first solves · last ${fmtD(lastSolve)}</span></div>
+          <div class="t-split"><div><div class="big">${ME_LB.score}<span class="unit">pts</span></div><div class="t-sub">Easy +10 · Medium +20 · Hard +30</div></div><div class="spark" id="c-sp-score" aria-label="Points from solves over time"></div></div></div>
+        <div class="tile"><div class="lab"><span>Rank</span><span>of ${LB.length}</span></div><div class="big">#${ME_LB.rank}</div>
+          <div class="gaps"><div><span class="num">${ahead.score - ME_LB.score}</span> pts to #${ahead.rank} ${esc(ahead.username)}</div><div><span class="num">${top10.score - ME_LB.score}</span> pts to the top 10</div></div></div>
+        <div class="tile"><div class="lab"><span>Accuracy</span><span>all time</span></div><div class="big">${ME_LB.accuracy}<span class="unit">%</span></div>
+          <div class="vstrip" role="img" aria-label="Last 12 submissions: ${acc12} accepted, ${12 - acc12} wrong">${last12.slice().reverse().map((r) => `<i class="${r.verdict === 'Accepted' ? 'ok' : 'bad'}" title="${esc(r.title)} · ${r.verdict}"></i>`).join('')}</div>
+          <div class="t-sub">Last 12: <span class="num">${acc12}</span> accepted</div></div>
+        <div class="tile span2"><div class="lab"><span>Solved</span><span>by difficulty</span></div>
+          <div class="t-split" style="grid-template-columns:auto minmax(0,1fr);gap:32px"><div><div class="big">${P.solved}<span class="unit">of ${P.total}</span></div><div class="t-sub">${rate(P.solved, P.total)}% of the catalogue</div></div>
+          <div class="drows">${P.byDifficulty.map((d) => `<div class="drow"><span>${d.difficulty}</span><span class="bar"><i style="width:${rate(d.solved, d.total)}%"></i></span><span class="num">${d.solved}/${d.total}</span></div>`).join('')}</div></div></div>
+        <div class="tile"><div class="lab"><span>Platform</span><span>last 90 days</span></div>
+          <div class="t-split" style="gap:12px"><div class="big">${D90.s}</div><div class="spark spark-sm" id="c-sp-plat" aria-label="Daily submissions, last 90 days"></div></div>
+          <div class="t-sub">submissions · <span class="num">${rate(D90.a, D90.s)}%</span> accepted</div></div>
+        <div class="tile"><div class="lab"><span>Power-ups</span>${ic('zap', 'i-sm')}</div><div class="big">${P.powerUps}</div>
+          <div class="t-sub" style="margin-top:auto">Extra time · Skip</div><div class="t-sub subtle" style="color:var(--subtle)">None left for rooms</div></div>
+      </div>
+      <div class="row2">
+        <div class="panel"><div class="ph"><h3>Platform activity</h3><span class="meta">daily, last 90 days</span><span class="rr"><span class="lg"><i style="background:var(--chart-neutral)"></i>Submissions</span><span class="lg"><i style="background:var(--chart-1)"></i>Accepted</span><span class="lg"><i class="ln" style="background:var(--chart-2)"></i>7-day acceptance</span></span></div><div class="pb" style="padding:4px 8px 4px"><div class="chart" id="c-activity"></div></div></div>
+        <div class="panel"><div class="ph"><h3>Acceptance by difficulty</h3><span class="meta">all players</span></div><div class="pb" style="display:flex;flex-direction:column;gap:6px;padding:6px 12px 10px"><div id="c-diffacc" style="height:104px"></div>
+          <table class="diff-tbl"><thead><tr><th>Difficulty</th><th>Challenges</th><th>Attempts</th><th>Accepted</th></tr></thead><tbody>${D.difficultyStats.map((d) => `<tr><td>${diffChip(d.difficulty)}</td><td class="num">${d.challenges}</td><td class="num">${d.attempts}</td><td class="num">${d.accepted}</td></tr>`).join('')}</tbody></table></div></div>
+      </div>
+      <div class="row3">
+        <div class="panel"><div class="ph"><h3>When the platform codes</h3><span class="meta">${sum(D.hourly.flat())} submissions by weekday and hour</span></div><div class="pb" style="padding:4px 8px 6px"><div class="chart" id="c-heat"></div></div></div>
+        <div class="panel"><div class="ph"><h3>Your recent submissions</h3><span class="rr"><a href="#s-profile" style="font-size:12px">All ${P.recent.length}</a></span></div>
+          <div style="overflow:hidden;flex:1"><table class="tbl"><thead><tr><th>Challenge</th><th>Verdict</th><th class="r">Runtime</th><th class="r">When</th></tr></thead><tbody>${P.recent.slice(0, 6).map((r) => `<tr tabindex="0"><td><span style="font-weight:500">${esc(r.title)}</span></td><td>${verdictChip(r.verdict)}</td><td class="r num">${r.runtime.toFixed(2)} ms</td><td class="r num subtle">${ago(r.at)}</td></tr>`).join('')}</tbody></table></div></div>
+      </div>
+    </section>
+    <aside class="act" aria-label="Activity">
+      <section class="act-sec">
+        <div class="act-h"><h3>Your next challenge</h3><span class="meta">unsolved</span></div>
+        <div class="next-t">Two Sum</div>
+        <div class="chips">${diffChip('Medium')}${catChip('Hash Map')}<span class="chip chip-acc">+${TWO.pts} pts first solve</span></div>
+        <dl class="kv"><div><dt>Acceptance</dt><dd>${TWO.acceptance}%</dd></div><div><dt>Solved by</dt><dd>${TWO.solvedBy} of ${D.totals.users}</dd></div><div><dt>Tests</dt><dd>${TWO.tests} · ${TWO.hidden} hidden</dd></div><div><dt>Hints</dt><dd>${TWO.hints} · −5 each</dd></div></dl>
+        <p class="why">${twoWrong.length} wrong answers (${twoWrong.reverse().join(', ')}). You have no Medium solves yet; this is the most-solved one you've started.</p>
+        <a class="btn btn-primary w100" href="#s-workspace">Open Two Sum ${kbd('↵')}</a>
+      </section>
+      <section class="act-sec">
+        <div class="act-h"><h3>Live rooms</h3><span class="live" aria-hidden="true"></span><span class="meta">${D.rooms.waiting.length} waiting</span><a class="more" href="#s-lobby">Lobby</a></div>
+        ${D.rooms.waiting.map((r) => `<div class="room"><span class="rn">${esc(r.name)}</span><span class="rm"><span class="slots" aria-label="${r.players.length} of 5 players">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < r.players.length ? 'on' : ''}"></i>`).join('')}</span><span class="num">${r.players.length}/5</span><span>${r.rounds.length} round${r.rounds.length > 1 ? 's' : ''}</span><span>${ago(r.createdAt)}</span></span><a class="btn btn-secondary btn-xs" href="#s-room">Join</a></div>`).join('')}
+      </section>
+      <section class="act-sec grow">
+        <div class="act-h"><h3>Recent solves</h3><span class="meta">top ${D.topHistory.length} players</span></div>
+        ${SOLVES.slice(0, 8).map((s) => `<div class="solve">${av(s.u, 'av-sm')}<span class="u">${esc(s.u)}</span>${diffChip(DIFF_BY_PTS[s.pts])}<span class="p">+${s.pts}</span><span class="d">${fmtD(s.date)}</span></div>`).join('')}
+      </section>
+    </aside>
+  </div>`;
+  return shell('home', false, ['Home'], body);
+}
+
+/* ───────── screen 2 · challenges ───────── */
+const chState = { view: 'all', sort: 'acceptance', dir: 1, q: '', cat: '', diff: '', status: '' };
+function chRows() {
+  let xs = CHS.slice();
+  if (chState.view === 'unsolved') xs = xs.filter((c) => c.status !== 'solved');
+  if (chState.view === 'hard') xs = xs.filter((c) => c.difficulty === 'Hard');
+  if (chState.q) { const q = chState.q.toLowerCase(); xs = xs.filter((c) => c.title.toLowerCase().includes(q) || c.fn.toLowerCase().includes(q)); }
+  if (chState.cat) xs = xs.filter((c) => c.category === chState.cat);
+  if (chState.diff) xs = xs.filter((c) => c.difficulty === chState.diff);
+  if (chState.status) xs = xs.filter((c) => c.status === chState.status);
+  const k = chState.sort, dir = chState.dir;
+  const order = { Easy: 1, Medium: 2, Hard: 3 };
+  xs.sort((a, b) => {
+    let x = a[k], y = b[k];
+    if (k === 'difficulty') { x = order[x]; y = order[y]; }
+    if (typeof x === 'string') return x.localeCompare(y) * dir;
+    return ((x - y) || (a.id - b.id)) * dir;
+  });
+  return xs;
+}
+const ST_ICON = { solved: ['circleCheck', 'Solved'], attempted: ['circleHalf', 'Attempted'], todo: ['circleTodo', 'Not started'] };
+function chBody() {
+  const xs = chRows();
+  return xs.map((c) => `<tr tabindex="0" class="${c.title === 'Two Sum' ? 'is-selected' : ''}">
+    <td><span class="st ${c.status}" title="${ST_ICON[c.status][1]}">${ic(ST_ICON[c.status][0])}<span class="sr">${ST_ICON[c.status][1]}</span></span></td>
+    <td class="num subtle r">${c.id}</td>
+    <td class="c-title"><span class="t">${esc(c.title)}</span><span class="fn">${esc(c.fn)}()</span></td>
+    <td class="muted">${esc(c.category)}</td>
+    <td>${diffChip(c.difficulty)}</td>
+    <td class="num r">${c.tests}${c.hidden ? `<span class="subtle"> · ${c.hidden} hidden</span>` : ''}</td>
+    <td class="num r">${c.hints}</td>
+    <td class="r"><span class="cellbar"><span class="bar" style="width:44px"><i style="width:${c.solvedBy / D.totals.users * 100}%;background:var(--subtle)"></i></span><span class="num">${c.solvedBy}</span></span></td>
+    <td class="r"><span class="cellbar"><span class="bar"><i style="width:${c.acceptance}%"></i></span><span class="num">${c.acceptance}%</span></span></td>
+    <td class="num r">${c.attempts}</td>
+    <td class="num r">+${c.pts}</td>
+    <td class="r"><a class="btn btn-primary btn-xs row-act" href="#s-workspace">Solve ${ic('chevR', 'i-xs')}</a></td></tr>`).join('');
+}
+function scrChallenges() {
+  const cats = D.categories.map((c) => c.name);
+  const th = (k, label, r) => `<th class="${r ? 'r' : ''}" data-sort="${k}" ${chState.sort === k ? `aria-sort="${chState.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button class="th-sort" type="button">${label} ${ic(chState.sort === k ? (chState.dir > 0 ? 'arrowUp' : 'arrowDown') : 'arrowUpDown', 'i-xs')}</button></th>`;
+  const sel = (id, opts, all) => `<span class="select select-sm"><select data-f="${id}" aria-label="Filter ${id}"><option value="">${all}</option>${opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>${ic('chevD', 'i-xs')}</span>`;
+  const easyN = DS.Easy.challenges, medN = DS.Medium.challenges, hardN = DS.Hard.challenges;
+  const hardest = CHS.slice().sort((a, b) => a.acceptance - b.acceptance)[0];
+  const body = `<div class="chx">
+    <div class="chx-head">
+      <div class="ttl"><h1>Challenges</h1><span class="num subtle">${CHS.length}</span></div>
+      <div class="seg" role="tablist" aria-label="Saved views" id="ch-views">
+        <button type="button" role="tab" data-view="all" aria-selected="true">All <span class="cnt">${CHS.length}</span></button>
+        <button type="button" role="tab" data-view="unsolved" aria-selected="false">Unsolved <span class="cnt">${UNSOLVED}</span></button>
+        <button type="button" role="tab" data-view="hard" aria-selected="false">Hard <span class="cnt">${hardN}</span></button>
+      </div>
+      <button class="btn btn-ghost btn-sm" type="button">${ic('bookmark', 'i-sm')}Save view</button>
+      <div class="rr"><label class="input input-sm ch-q">${ic('search', 'i-sm')}<input type="search" id="ch-q" placeholder="Filter title or function" aria-label="Filter title or function">${kbd('F')}</label>
+        <button class="btn btn-secondary btn-sm" type="button">${ic('columns', 'i-sm')}Columns</button></div>
+    </div>
+    <div class="strip">
+      <div><span class="lab"><span>Unsolved by you</span><span class="num">${rate(UNSOLVED, CHS.length)}%</span></span><span class="v"><b>${UNSOLVED}</b><span>of ${CHS.length} · ${CHS.filter((c) => c.status === 'attempted').length} attempted</span></span></div>
+      <div><span class="lab"><span>Catalogue</span><span>Easy ${easyN} · Medium ${medN} · Hard ${hardN}</span></span>
+        <span class="stack" role="img" aria-label="Easy ${easyN}, Medium ${medN}, Hard ${hardN}"><i style="flex:${easyN};background:var(--success)"></i><i style="flex:${medN};background:var(--warn)"></i><i style="flex:${hardN};background:var(--danger)"></i></span>
+        <span class="v"><span>You: ${P.byDifficulty.map((d) => `${d.solved}/${d.total}`).join(' · ')}</span></span></div>
+      <div><span class="lab"><span>Platform acceptance</span><span>all submissions</span></span><span class="v"><b>${rate(D.totals.accepted, D.totals.submissions)}%</b><span>${D.totals.accepted} of ${D.totals.submissions}</span></span></div>
+      <div><span class="lab"><span>Lowest acceptance</span><span>${esc(hardest.category)}</span></span><span class="v"><b>${hardest.acceptance}%</b><span>${esc(hardest.title)} · ${hardest.solvedBy} solved</span></span></div>
+    </div>
+    <div class="panel ch-panel">
+      <div class="tscroll"><table class="tbl fixed" id="ch-tbl">
+        <colgroup><col style="width:40px"><col style="width:52px"><col><col style="width:168px"><col style="width:106px"><col style="width:112px"><col style="width:66px"><col style="width:104px"><col style="width:150px"><col style="width:86px"><col style="width:72px"><col style="width:84px"></colgroup>
+        <thead><tr>
+          <th><span class="sr">Status</span></th>
+          ${th('id', '#', true)}${th('title', 'Title')}${th('category', 'Category')}${th('difficulty', 'Difficulty')}${th('tests', 'Tests', true)}${th('hints', 'Hints', true)}${th('solvedBy', 'Solved by', true)}${th('acceptance', 'Acceptance', true)}${th('attempts', 'Attempts', true)}${th('pts', 'Points', true)}<th><span class="sr">Actions</span></th>
+        </tr>
+        <tr class="filters">
+          <th></th><th></th>
+          <th><span class="input input-sm">${ic('search', 'i-xs')}<input type="text" data-f="q" placeholder="Title or fn()" aria-label="Filter by title"></span></th>
+          <th>${sel('cat', cats, 'All categories')}</th>
+          <th>${sel('diff', ['Easy', 'Medium', 'Hard'], 'Any')}</th>
+          <th class="r"><span class="nofilter">—</span></th><th class="r"><span class="nofilter">—</span></th><th class="r"><span class="nofilter">of ${D.totals.users}</span></th><th class="r"><span class="nofilter">accepted / attempts</span></th><th></th><th></th><th></th>
+        </tr></thead>
+        <tbody id="ch-body">${chBody()}</tbody></table></div>
+      <div class="tfoot"><span id="ch-count">Showing <b>${CHS.length}</b> of ${CHS.length}</span><span>·</span><span id="ch-sort">sorted by <b>Acceptance, lowest first</b></span>
+        <span class="rr"><span>${kbd('↑', '↓')} move</span><span>${kbd('↵')} open</span><span>${kbd('X')} select</span></span></div>
+    </div>
+  </div>`;
+  return shell('challenges', true, ['Challenges', 'All'], body);
+}
+
+/* ───────── screen 3 · workspace ───────── */
+const TWO_CODE = `// One pass: store each index, look up the complement.
+function twoSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const need = target - nums[i];
+    if (seen.has(need)) return [seen.get(need), i];
+    seen.set(nums[i], i);
+  }
+  return [];
+}
+`;
+function scrWorkspace() {
+  const prevTwo = P.recent.filter((r) => r.title === 'Two Sum');
+  const tests = [
+    { n: 1, input: 'nums = [2, 7, 11, 15], target = 9', exp: '[0, 1]' },
+    { n: 2, input: 'nums = [3, 2, 4], target = 6', exp: '[1, 2]' }
+  ];
+  const body = `<div class="ws">
+    <section class="pane pane-l" aria-label="Problem">
+      <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">${ic('fileText', 'i-sm')}Description</button><button class="tab" role="tab" aria-selected="false">${ic('bulb', 'i-sm')}Hints<span class="cnt">${TWO.hints}</span></button><button class="tab" role="tab" aria-selected="false">${ic('activity', 'i-sm')}Stats</button></div>
+      <div class="prob">
+        <div class="prob-h"><h1>Two Sum</h1><span class="chip chip-ok">${ic('circleCheck')}Solved</span></div>
+        <div class="chips">${diffChip('Medium')}${catChip('Hash Map')}<span class="chip chip-acc">+${TWO.pts} pts</span><span class="chip chip-n mono">twoSum(nums, target)</span></div>
+        <div class="prob-stats"><span>Acceptance<b>${TWO.acceptance}%</b></span><span>Solved by<b>${TWO.solvedBy}</b></span><span>Attempts<b>${TWO.attempts}</b></span><span>Tests<b>${TWO.tests}</b></span></div>
+        <div class="prose">
+          <p>Given an array of integers <code>nums</code> and an integer <code>target</code>, return the indices of the two numbers that add up to <code>target</code>.</p>
+          <p>Exactly one valid pair exists, and you may not use the same element twice. Return the smaller index first.</p>
+          <h4>Example 1:</h4>
+          <pre class="ex"><b>Input:</b> nums = [2, 7, 11, 15], target = 9
+<b>Output:</b> [0, 1]</pre>
+          <h4>Example 2:</h4>
+          <pre class="ex"><b>Input:</b> nums = [3, 2, 4], target = 6
+<b>Output:</b> [1, 2]</pre>
+          <h4>Constraints:</h4>
+          <ul class="cons"><li>2 ≤ nums.length ≤ 10<sup>4</sup></li><li>-10<sup>9</sup> ≤ nums[i] ≤ 10<sup>9</sup></li></ul>
+        </div>
+        <div class="hintbox">
+          <div class="hint">${ic('lock', 'i-sm')}<span>Hint 1</span><button class="btn btn-secondary btn-xs" type="button" data-open-dialog>Reveal · −5 pts</button></div>
+          <div class="hint">${ic('lock', 'i-sm')}<span>Hint 2</span><button class="btn btn-secondary btn-xs" type="button" disabled>Reveal hint 1 first</button></div>
+        </div>
+      </div>
+    </section>
+    <section class="editor" aria-label="Editor">
+      <div class="ftabs">
+        <button class="ftab is-active" type="button">${ic('fileCode', 'i-sm fi')}twoSum.js</button>
+        <button class="ftab" type="button">${ic('file', 'i-sm')}examples.json<span class="ro">read-only</span></button>
+        <div class="ftools">
+          <span class="tt"><button class="btn btn-ghost btn-xs btn-icon" type="button" aria-label="Reset to starter code">${ic('reset', 'i-sm')}</button><span class="tip below" role="tooltip">Reset to starter code</span></span>
+          <button class="btn btn-secondary btn-sm" type="button">${ic('play', 'i-sm')}Run ${kbd('Ctrl', '↵')}</button>
+          <button class="btn btn-primary btn-sm" type="button" data-toast="accepted">${ic('send', 'i-sm')}Submit</button>
+        </div>
+      </div>
+      ${codeBlock(TWO_CODE, 6, false)}
+    </section>
+    <section class="pane pane-r" aria-label="Results">
+      <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">${ic('flask', 'i-sm')}Tests<span class="cnt">4/4</span></button><button class="tab" role="tab" aria-selected="false">${ic('terminal', 'i-sm')}Console</button><button class="tab" role="tab" aria-selected="false">${ic('history', 'i-sm')}Submissions<span class="cnt">${prevTwo.length + 1}</span></button></div>
+      <div class="res">
+        <div class="verdict" role="status">
+          <div class="v-top">${ic('circleCheck')}<span class="v-t">Accepted</span><span class="v-pts">+${TWO.pts} pts</span></div>
+          <div class="v-meta"><span><b>4/4</b> tests passed</span><span><b>2</b> hidden</span><span><b>0.72</b> ms</span><span>first solve, no hints</span></div>
+          <div class="v-score">Score <span class="num">${ME_LB.score}</span>${ic('chevR', 'i-xs')}<b>${ME_LB.score + TWO.pts}</b><span style="margin-left:auto">First Medium solve</span></div>
+        </div>
+        ${tests.map((t) => `<div class="tcase"><div class="tc-h">${ic('circleCheck', 'i-sm')}Test ${t.n}<span class="chip chip-n">${ic('eye')}Visible</span><span class="rr">Passed</span></div>
+          <dl class="tc-io"><dt>Input</dt><dd>${t.input}</dd><dt>Expected</dt><dd>${t.exp}</dd><dt>Output</dt><dd>${t.exp}</dd></dl></div>`).join('')}
+        ${[3, 4].map((n) => `<div class="tcase"><div class="tc-h">${ic('circleCheck', 'i-sm')}Test ${n}<span class="chip chip-n">${ic('eyeOff')}Hidden</span><span class="rr">Passed</span></div><p class="tc-note">Input and expected output stay hidden.</p></div>`).join('')}
+        <div class="prev"><div class="prev-h">Earlier submissions</div>
+          ${prevTwo.map((r) => `<div class="prev-r">${verdictChip(r.verdict)}<span class="subtle">${fmtD(r.at)}, ${r.at.slice(11, 16)}</span><span class="num">${r.runtime.toFixed(2)} ms</span><a href="#" style="font-size:12px">View code</a></div>`).join('')}</div>
+      </div>
+    </section>
+    <footer class="statusbar">
+      <span class="item">${ic('fileCode', 'i-xs')}twoSum.js</span><span>JavaScript</span><span>Ln 6, Col 31</span><span>Spaces: 2</span><span>UTF-8</span>
+      <span class="sb-r"><span class="ok">${ic('circleCheck', 'i-xs')}4/4 passed</span><span>Run time 0.72 ms</span><span class="item">${kbd('Ctrl', '↵')} Run</span></span>
+    </footer>
+  </div>`;
+  return shell('challenges', true, ['Challenges', 'Hash Map', 'Two Sum'], body);
+}
+
+/* ───────── screen 4 · leaderboard ───────── */
+const HIST = Object.fromEntries(D.topHistory.map((h) => [h.username, h.points]));
+HIST[ME] = P.scoreHistory;
+let CMP = [ME, 'priya_dev', 'kabir_builds'];
+const SERIES = ['chart1', 'chart2', 'chart3'];
+const cmpColor = (u) => T()[SERIES[CMP.indexOf(u)]];
+function lbRows() {
+  return LB.map((r) => {
+    const on = CMP.includes(r.username);
+    const dis = !on && CMP.length >= 3;
+    return `<tr tabindex="0" class="${r.username === ME ? 'lb-you' : ''} ${on && r.username !== ME ? 'is-selected' : ''}">
+      <td><input class="cb" type="checkbox" name="compare" value="${esc(r.username)}" data-cmp="${esc(r.username)}" ${on ? 'checked' : ''} ${dis ? 'disabled title="Compare up to 3 players"' : ''} aria-label="Compare ${esc(r.username)}"></td>
+      <td class="r"><span class="rk ${r.rank <= 3 ? 'top' : ''}">${r.rank}</span></td>
+      <td><span class="pl">${av(r.username, 'av-sm')}<span class="nm">${esc(r.username)}</span>${on ? `<span class="sdot" style="background:${cmpColor(r.username)}" title="In comparison"></span>` : ''}${r.username === ME ? '<span class="chip chip-acc">you</span>' : ''}${r.role === 'admin' ? `<span class="chip chip-n">${ic('shield')}admin</span>` : ''}</span></td>
+      <td class="r"><span class="cellbar"><span class="bar" style="width:88px"><i style="width:${r.score / LB[0].score * 100}%"></i></span><span class="num" style="min-width:30px">${r.score}</span></span></td>
+      <td class="r num">${r.solved}</td>
+      <td class="r num">${r.accuracy}%</td>
+      <td class="r num">${r.badges.length}</td>
+      <td class="r num">${RW[r.username] || 0}</td>
+      <td class="r num subtle">${fmtD(r.lastActive)}${r.lastActive.slice(0, 4) !== '2026' ? ', ' + r.lastActive.slice(0, 4) : ''}</td></tr>`;
+  }).join('');
+}
+function cmpChips() {
+  return CMP.map((u) => { const r = lbOf(u); return `<span class="pchip"><span class="sdot" style="background:${cmpColor(u)}"></span>${esc(u)}<span class="num">#${r.rank}</span><button type="button" data-uncmp="${esc(u)}" aria-label="Remove ${esc(u)} from comparison">${ic('x', 'i-xs')}</button></span>`; }).join('') +
+    (CMP.length < 3 ? `<span class="pchip" style="border-style:dashed;color:var(--subtle);padding-right:8px">${ic('plus', 'i-xs')}Tick a row to add</span>` : '');
+}
+function cmpTable() {
+  const rows = [['Score', (r) => r.score], ['Solved', (r) => r.solved], ['Accuracy', (r) => r.accuracy, '%'], ['Badges', (r) => r.badges.length], ['Room round wins', (r) => RW[r.username] || 0]];
+  const ps = CMP.map(lbOf);
+  return `<thead><tr><th>Metric</th>${ps.map((r) => `<th><span class="pl" style="justify-content:flex-end"><span class="sdot" style="background:${cmpColor(r.username)}"></span>${esc(r.username)}</span></th>`).join('')}</tr></thead><tbody>${rows.map(([n, f, suf]) => { const vals = ps.map(f); const mx = Math.max(...vals); return `<tr><td>${n}</td>${vals.map((v) => `<td class="${v === mx && ps.length > 1 ? 'best' : ''}">${v}${suf || ''}</td>`).join('')}</tr>`; }).join('')}<tr><td>Joined</td>${ps.map((r) => `<td>${fmtD(r.joined)}</td>`).join('')}</tr></tbody>`;
+}
+function scrLeaderboard() {
+  const body = `<div class="lbx">
+    <section class="lb-main">
+      <div class="page-head"><h1>Leaderboard</h1><span class="meta">${LB.length} players · ranked by score · first solves only</span>
+        <div class="rr"><label class="input input-sm" style="width:220px">${ic('search', 'i-sm')}<input type="search" placeholder="Filter players" aria-label="Filter players"></label>
+        <button class="btn btn-primary btn-sm" type="button" id="cmp-btn">${ic('compare', 'i-sm')}Compare <span class="num" id="cmp-n">${CMP.length}</span></button></div></div>
+      <div class="panel lb-panel">
+        <div class="tscroll"><table class="tbl fixed"><colgroup><col style="width:36px"><col style="width:58px"><col><col style="width:136px"><col style="width:70px"><col style="width:86px"><col style="width:70px"><col style="width:92px"><col style="width:82px"></colgroup><thead><tr><th><span class="sr">Compare</span></th><th class="r" aria-sort="ascending"><button class="th-sort" type="button">Rank ${ic('arrowUp', 'i-xs')}</button></th><th>Player</th><th class="r"><button class="th-sort" type="button">Score ${ic('arrowUpDown', 'i-xs')}</button></th><th class="r"><button class="th-sort" type="button">Solved ${ic('arrowUpDown', 'i-xs')}</button></th><th class="r"><button class="th-sort" type="button">Accuracy ${ic('arrowUpDown', 'i-xs')}</button></th><th class="r">Badges</th><th class="r">Round wins</th><th class="r">Last active</th></tr></thead>
+          <tbody id="lb-body">${lbRows()}</tbody></table></div>
+        <div class="lb-pin"><table class="tbl"><tbody><tr class="lb-you"><td style="width:34px">${ic('user', 'i-sm')}</td><td class="r" style="width:56px"><span class="rk top">${ME_LB.rank}</span></td><td><span class="pl">${av(ME, 'av-sm')}<span class="nm">${ME}</span><span class="chip chip-acc">you</span></span></td><td class="r" style="font-size:12px;color:var(--muted)"><span class="num" style="color:var(--text)">${ME_LB.score}</span> pts · ${LB.find((r) => r.rank === ME_LB.rank - 1).score - ME_LB.score} behind #${ME_LB.rank - 1} · ${ME_LB.score - LB.find((r) => r.rank === ME_LB.rank + 1).score} ahead of #${ME_LB.rank + 1}</td><td class="r"><a href="#s-profile" style="font-size:12px">Your profile</a></td></tr></tbody></table></div>
+      </div>
+    </section>
+    <aside class="cmp" aria-label="Compare players">
+      <div class="cmp-h"><h2>Compare</h2><span class="meta" id="cmp-meta">${CMP.length} of 3 players</span><span style="margin-left:auto" class="tt"><button class="btn btn-ghost btn-xs btn-icon" type="button" aria-label="Close compare">${ic('x', 'i-sm')}</button><span class="tip below end" role="tooltip">Close ${kbd('Esc')}</span></span></div>
+      <div class="cmp-chips" id="cmp-chips">${cmpChips()}</div>
+      <div class="cmp-sec"><h3>Points over time <span>cumulative, from first solves (before hint costs)</span></h3></div>
+      <div class="cmp-chart" id="c-cmp-line"></div>
+      <div class="cmp-sec" style="padding-top:2px"><h3>Profile shape <span>each axis scaled to the platform best</span></h3></div>
+      <div class="cmp-radar" id="c-cmp-radar"></div>
+      <table class="cmp-tbl" id="cmp-tbl">${cmpTable()}</table>
+    </aside>
+  </div>`;
+  return shell('leaderboard', true, ['Compete', 'Leaderboard'], body);
+}
+
+/* ───────── screen 5 · profile ───────── */
+function scrProfile() {
+  const weakest = P.byCategory.filter((c) => c.solved === 0).sort((a, b) => b.total - a.total)[0];
+  const earned = P.badges, locked = BADGES_ALL.filter((b) => !earned.includes(b));
+  const wonRounds = myRooms.flatMap((r) => r.rounds.filter((x) => x.winner === ME).map((x) => x.challenge));
+  const body = `<div class="prof">
+    <div class="panel prof-head">
+      <div class="prof-id">${av(ME, 'av-lg')}<div><h1>${ME}</h1><div class="subtle">Player · member since ${fmtDY(P.joined)} · last active ${fmtD(ME_LB.lastActive)}</div></div></div>
+      <dl class="kpis">
+        <div><dt>Score</dt><dd>${P.score}<small>pts</small></dd></div>
+        <div><dt>Global rank</dt><dd>#${P.rank}<small>of ${P.players}</small></dd></div>
+        <div><dt>Solved</dt><dd>${P.solved}<small>of ${P.total}</small></dd></div>
+        <div><dt>Accuracy</dt><dd>${P.accuracy}<small>%</small></dd></div>
+        <div><dt>Power-ups</dt><dd>${P.powerUps}</dd></div>
+      </dl>
+      <a class="btn btn-primary" href="#s-challenges">${ic('target', 'i-sm')}Practise ${esc(weakest.name)} <span class="num" style="opacity:.85">${weakest.solved}/${weakest.total}</span></a>
+    </div>
+    <div class="badges"><span class="lab">Badges <span class="num">${earned.length}/${BADGES_ALL.length}</span></span>${earned.map((b) => `<span class="bdg">${ic('award', 'i-sm')}${esc(b)}</span>`).join('')}${locked.map((b) => `<span class="bdg locked">${ic('lock', 'i-sm')}${esc(b)}</span>`).join('')}</div>
+    <div class="pg1">
+      <div class="panel"><div class="ph"><h3>Submission calendar</h3><span class="meta">${sum(Object.values(P.calendar))} submissions on ${Object.keys(P.calendar).length} days since joining</span><span class="rr"><span class="heat-lg">Less ${[0, 1, 2, 3, 4].map((i) => `<i style="background:var(--heat-${i})"></i>`).join('')} More</span></span></div><div class="pb" style="padding:6px 12px 8px"><div class="chart" id="c-cal"></div></div></div>
+      <div class="panel"><div class="ph"><h3>Points over time</h3><span class="meta">${P.scoreHistory.length} first solves · gross ${P.scoreHistory[P.scoreHistory.length - 1][1]}, net ${P.score} after hint costs</span></div><div class="pb" style="padding:4px 8px 4px"><div class="chart" id="c-pscore"></div></div></div>
+    </div>
+    <div class="pg2">
+      <div class="panel"><div class="ph"><h3>By category</h3><span class="meta">% solved</span><span class="rr"><span class="lg"><i style="background:var(--chart-1)"></i>You</span><span class="lg"><i class="ln" style="background:var(--subtle)"></i>Platform avg</span></span></div><div class="pb" style="padding:0"><div class="chart" id="c-radar"></div></div></div>
+      <div class="panel"><div class="ph"><h3>By difficulty</h3><span class="meta">solved of total</span></div><div class="pb" style="display:flex;flex-direction:column;padding:4px 12px 12px"><div id="c-pdiff" style="height:150px"></div>
+        <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:auto"><div style="font-size:12px;color:var(--subtle);margin-bottom:6px">Multiplayer</div>
+          <div style="display:flex;gap:18px"><div><div class="big" style="font-size:20px">${myRooms.length}</div><div class="t-sub">games played</div></div><div><div class="big" style="font-size:20px">${wonRounds.length}</div><div class="t-sub">rounds won</div></div></div>
+          <div class="t-sub" style="margin-top:6px;white-space:normal;color:var(--muted)">Won: ${wonRounds.map(esc).join(', ')}</div></div></div></div>
+      <div class="panel"><div class="ph"><h3>Recent submissions</h3><span class="meta">${P.recent.length} latest</span></div><div class="tscroll" style="flex:1"><table class="tbl fixed"><colgroup><col><col style="width:132px"><col style="width:86px"><col style="width:72px"></colgroup><thead><tr><th>Challenge</th><th>Verdict</th><th class="r">Runtime</th><th class="r">Date</th></tr></thead><tbody>${P.recent.map((r) => `<tr tabindex="0" title="${esc(r.title)} · ${r.difficulty}"><td><span style="font-weight:500">${esc(r.title)}</span></td><td>${verdictChip(r.verdict)}</td><td class="r num">${r.runtime.toFixed(2)} ms</td><td class="r num subtle">${fmtD(r.at)}</td></tr>`).join('')}</tbody></table></div></div>
+    </div>
+  </div>`;
+  return shell('profile', false, ['You', 'Profile'], body);
+}
+
+/* ───────── screen 6 · lobby ───────── */
+function scrLobby() {
+  const body = `<div class="lob">
+    <section class="lob-main">
+      <div class="page-head"><h1>Multiplayer</h1><span class="meta">${D.rooms.waiting.length} rooms waiting · ${D.rooms.completed.length} recent games · up to 5 players per room</span>
+        <div class="rr"><button class="btn btn-primary" type="button">${ic('plus', 'i-sm')}Create room ${kbd('N')}</button></div></div>
+      <div class="panel"><div class="ph"><span class="live" aria-hidden="true"></span><h3>Waiting for players</h3><span class="meta">join before the host starts round 1</span></div>
+        <table class="tbl fixed"><colgroup><col style="width:210px"><col style="width:168px"><col style="width:172px"><col><col style="width:96px"><col style="width:72px"></colgroup><thead><tr><th>Room</th><th>Host</th><th>Players</th><th>Rounds</th><th class="r">Opened</th><th></th></tr></thead><tbody>
+        ${D.rooms.waiting.map((r, i) => `<tr tabindex="0" class="${i === 2 ? 'is-selected' : ''}"><td><span style="font-weight:500">${esc(r.name)}</span></td><td><span class="pl">${av(r.host, 'av-sm')}${esc(r.host)}</span></td>
+          <td><span class="pl"><span class="avs">${r.players.map((p) => av(p, 'av-sm')).join('')}</span><span class="slots">${[0, 1, 2, 3, 4].map((k) => `<i class="${k < r.players.length ? 'on' : ''}"></i>`).join('')}</span><span class="num">${r.players.length}/5</span></span></td>
+          <td title="${esc(r.rounds.join(', '))}"><span class="chip chip-n num" style="margin-right:8px">${r.rounds.length}</span><span class="muted">${r.rounds.map(esc).join(' · ')}</span></td>
+          <td class="r num subtle">${ago(r.createdAt)}</td><td class="r"><a class="btn ${i === 2 ? 'btn-primary' : 'btn-secondary'} btn-xs" href="#s-room">Join</a></td></tr>`).join('')}
+        </tbody></table></div>
+      <div class="panel" style="min-height:0"><div class="ph"><h3>Recent games</h3><span class="meta">round winner = first correct solve</span><span class="rr"><span class="lg"><i style="background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--ring)"></i>You played</span></span></div>
+        <div class="tscroll" style="flex:1"><table class="tbl"><thead><tr><th>Game</th><th class="r">Date</th><th>Players</th><th>Rounds and winners</th><th class="r">Your result</th></tr></thead><tbody>
+        ${D.rooms.completed.map((r) => { const mine = r.players.includes(ME); const w = r.rounds.filter((x) => x.winner === ME).length; return `<tr tabindex="0" class="${mine ? 'is-selected' : ''}"><td><span style="font-weight:500">${esc(r.name)}</span></td><td class="r num subtle">${fmtD(r.date)}</td><td><span class="avs">${r.players.map((p) => av(p, 'av-sm')).join('')}</span></td>
+          <td><span style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden">${r.rounds.map((x) => `<span class="win ${x.winner === ME ? 'you' : ''}" title="${esc(x.challenge)}">${esc(x.challenge)}: <b>${x.winner ? esc(x.winner) : 'no solve'}</b></span>`).join('')}</span></td>
+          <td class="r">${mine ? `<span class="num">${w}/${r.rounds.length}</span> <span class="subtle">rounds</span>` : '<span class="subtle">—</span>'}</td></tr>`; }).join('')}
+        </tbody></table></div></div>
+    </section>
+    <aside class="lob-side" aria-label="Room rules and stats">
+      <section class="act-sec"><div class="act-h"><h3>How rooms work</h3></div>
+        <div class="rules">
+          <div>${ic('users', 'i-sm')}<span><b>Up to 5 players.</b> The host picks the challenges and starts the game.</span></div>
+          <div>${ic('timer', 'i-sm')}<span><b>Timed rounds.</b> 120 seconds per round by default; everyone gets the same challenge at the same time.</span></div>
+          <div>${ic('send', 'i-sm')}<span><b>One submission per round.</b> Run as often as you like first.</span></div>
+          <div>${ic('trophy', 'i-sm')}<span><b>First correct solve wins the round.</b> Final standings rank solves across all rounds.</span></div>
+          <div>${ic('zap', 'i-sm')}<span><b>Power-ups:</b> extra time or skip a round. You have <span class="num">${P.powerUps}</span>.</span></div>
+        </div></section>
+      <section class="act-sec"><div class="act-h"><h3>Round wins</h3><span class="meta">last ${D.rooms.completed.length} games</span></div><div id="c-wins" style="height:252px"></div></section>
+      <section class="act-sec" style="border-bottom:0"><div class="act-h"><h3>Your record</h3><span class="meta">${ME}</span></div>
+        <dl class="kv" style="margin:0"><div><dt>Games played</dt><dd>${myRooms.length}</dd></div><div><dt>Rounds won</dt><dd>${sum(myRooms.map((r) => r.rounds.filter((x) => x.winner === ME).length))} of ${sum(myRooms.map((r) => r.rounds.length))}</dd></div></dl></section>
+    </aside>
+  </div>`;
+  return shell('multiplayer', true, ['Compete', 'Multiplayer'], body);
+}
+
+/* ───────── screen 7 · live room ───────── */
+const LCP_CODE = `function longestCommonPrefix(strs) {
+  if (!strs.length) return "";
+  let prefix = strs[0];
+  for (const s of strs) {
+    while (!s.startsWith(prefix)) {
+      prefix = prefix.slice(0, -1);
+    }
+  }
+
+}
+`;
+function scrRoom() {
+  const room = D.rooms.waiting.find((r) => r.name.startsWith('Newbies'));
+  const players = room.players.concat(ME);
+  const total = 120, left = 74, el = total - left;
+  const st = { 'aditya.k': ['Solved', '00:31', 1], 'sneha.r': ['Wrong answer', '00:38', null], 'pooja.dev': ['Working', '', null], [ME]: ['Working', '', null] };
+  const order = ['aditya.k', 'sneha.r', 'pooja.dev', ME];
+  const stIcon = (s) => (s === 'Solved' ? `<span class="chip chip-ok">${ic('circleCheck')}Solved</span>` : s === 'Wrong answer' ? `<span class="chip chip-bad">${ic('circleX')}Wrong answer</span>` : `<span class="chip chip-n">${ic('clock')}Working</span>`);
+  const body = `<div class="gr">
+    <div class="gbar">
+      <div class="gb-round"><span>Round</span><b>1<span class="subtle" style="font-weight:400"> / ${room.rounds.length}</span></b></div>
+      <div class="gb-ch"><b>${esc(LCP.title)}</b>${diffChip(LCP.difficulty)}${catChip(LCP.category)}<span class="chip chip-acc">first solve wins the round</span></div>
+      <div class="gb-timer" role="timer" aria-label="1 minute 14 seconds left"><span class="t">01:14</span><span class="subtle">left of<br>${total} s</span><span class="gb-prog" aria-hidden="true"><i style="width:${left / total * 100}%"></i></span></div>
+      <div class="gb-r">
+        <span class="tt"><button class="btn btn-secondary btn-sm" type="button" disabled>${ic('timer', 'i-sm')}Extra time <span class="num">0</span></button><span class="tip below" role="tooltip">No power-ups left</span></span>
+        <span class="tt"><button class="btn btn-secondary btn-sm" type="button" disabled>${ic('skip', 'i-sm')}Skip <span class="num">0</span></button><span class="tip below" role="tooltip">No power-ups left</span></span>
+        <button class="btn btn-ghost btn-sm" type="button">${ic('logOut', 'i-sm')}Leave</button>
+      </div>
+    </div>
+    <div class="gr-body">
+      <section class="pane pane-l" aria-label="Problem">
+        <div class="tabs"><button class="tab" role="tab" aria-selected="true">${ic('fileText', 'i-sm')}Description</button><button class="tab" role="tab" aria-selected="false">${ic('bulb', 'i-sm')}Hints<span class="cnt">${LCP.hints}</span></button></div>
+        <div class="prob">
+          <div class="chips" style="margin-bottom:12px"><span class="chip chip-n mono">longestCommonPrefix(strs)</span><span class="chip chip-n">${ic('eyeOff')}${LCP.hidden} hidden tests</span></div>
+          <div class="prose">
+            <p>Given an array of strings, return the longest prefix shared by all of them, or an empty string if there is none.</p>
+            <h4>Example 1:</h4>
+            <pre class="ex"><b>Input:</b> strs = ["flower", "flow", "flight"]
+<b>Output:</b> "fl"</pre>
+            <h4>Example 2:</h4>
+            <pre class="ex"><b>Input:</b> strs = ["dog", "racecar", "car"]
+<b>Output:</b> ""</pre>
+          </div>
+          <div class="hintbox"><div class="hint">${ic('lock', 'i-sm')}<span>Hint 1 · −5 pts</span><button class="btn btn-secondary btn-xs" type="button" data-open-dialog>Reveal</button></div></div>
+        </div>
+      </section>
+      <section class="editor" aria-label="Editor">
+        <div class="ftabs">
+          <button class="ftab is-active" type="button">${ic('fileCode', 'i-sm fi')}longestCommonPrefix.js<span class="dot" title="Unsaved changes"></span></button>
+          <div class="ftools">
+            <button class="btn btn-secondary btn-sm" type="button">${ic('play', 'i-sm')}Run ${kbd('Ctrl', '↵')}</button>
+            <span class="tt"><button class="btn btn-primary btn-sm" type="button">${ic('send', 'i-sm')}Submit · once</button><span class="tip below" role="tooltip">One submission per round</span></span>
+          </div>
+        </div>
+        ${codeBlock(LCP_CODE, 9, true)}
+        <div class="ed-sub"><div class="tabs" style="height:32px;padding:0 6px"><button class="tab" role="tab" aria-selected="true">${ic('terminal', 'i-sm')}Console</button><button class="tab" role="tab" aria-selected="false">Examples<span class="cnt">0/2</span></button></div>
+          <div class="console"><div class="dim">Run at 00:41 · 2 examples</div><div class="bad">${ic('x', 'i-xs')}Example 1 returned undefined, expected "fl"</div><div class="bad">${ic('x', 'i-xs')}Example 2 returned undefined, expected ""</div></div></div>
+      </section>
+      <section class="pane pane-r" aria-label="Players and live submissions" style="display:flex;flex-direction:column">
+        <div class="side-h"><h3>Standings</h3><span class="meta">${players.length}/5 players · host ${esc(room.host)}</span></div>
+        ${order.map((u) => { const s = st[u]; return `<div class="stand" ${u === ME ? 'style="background:var(--accent-soft)"' : ''}><span class="rk">${s[2] ? s[2] : '–'}</span>${av(u, 'av-sm')}<span class="nm">${esc(u)}${u === ME ? '<small>you</small>' : ''}${u === room.host ? '<small>host</small>' : ''}</span>${stIcon(s[0])}</div>`; }).join('')}
+        <div class="side-h" style="border-top:1px solid var(--border);margin-top:8px"><span class="live" aria-hidden="true"></span><h3>Live submissions</h3><span class="meta">round 1</span></div>
+        <div class="feed" aria-live="polite">
+          <div class="ev"><span class="tm">00:38</span><div><b style="font-weight:500">sneha.r</b> submitted<div class="d">${verdictChip('Wrong answer')}<span><span class="num">2/4</span> tests</span></div><div class="d2">No more submissions for sneha.r this round</div></div></div>
+          <div class="ev"><span class="tm">00:31</span><div><b style="font-weight:500">aditya.k</b> submitted<div class="d">${verdictChip('Accepted')}<span><span class="num">4/4</span> tests</span></div><div class="d2">Solved first · leads round 1</div></div></div>
+          <div class="ev"><span class="tm">00:00</span><div>Round 1 started<div class="d">${esc(LCP.title)} · ${total} s · ${players.length} players</div></div></div>
+          <div class="ev" style="color:var(--subtle);font-size:12px"><span class="tm">${ic('info', 'i-sm')}</span><div>When time runs out, late submissions are still graded for about 20 seconds.</div></div>
+        </div>
+      </section>
+    </div>
+    <footer class="statusbar"><span class="item">${ic('swords', 'i-xs')}${esc(room.name)}</span><span>JavaScript</span><span>Ln 9, Col 3</span><span>Spaces: 2</span><span class="sb-r"><span>Elapsed <span class="num">00:${pad(el)}</span></span><span class="item" style="color:var(--danger)">${ic('circleX', 'i-xs')}0/2 examples</span><span class="item">${kbd('Ctrl', '↵')} Run</span></span></footer>
+  </div>`;
+  return shell('multiplayer', true, ['Compete', 'Multiplayer', room.name], body);
+}
+
+/* ───────── assemble screens ───────── */
+const SCREENS = [
+  ['s-home', 'Home dashboard', scrHome, ['<b>Expanded rail</b> (240 px) with groups and shortcut hints', '<b>Key number:</b> score 145 and the 5-pt gap to #16', '<b>Primary action:</b> Open Two Sum in the activity rail', 'Bento KPIs with sparklines; activity rail on the right']],
+  ['s-challenges', 'Challenges explorer', scrChallenges, ['<b>Collapsed rail</b> (56 px), tooltips on hover', 'Saved views, sortable headers and column filters all work here', '<b>Key number:</b> 28 unsolved', 'Selected row shows its <b>Solve</b> action; other rows show it on hover']],
+  ['s-workspace', 'Challenge workspace · Two Sum', scrWorkspace, ['Problem | editor with file tabs | Tests, Console, Submissions', '<b>Result:</b> Accepted · +20 pts, 2 visible + 2 hidden tests', 'Status bar: language, run time, Ctrl+Enter', 'Copy and tests are the real seed data']],
+  ['s-leaderboard', 'Leaderboard with Compare', scrLeaderboard, ['Tick up to 3 rows; the panel, lines and radar update live', '<b>Your row</b> is pinned under the table with the gaps above and below', 'Lines: cumulative points from solves; radar: 5 leaderboard metrics']],
+  ['s-profile', 'Profile and stats', scrProfile, ['<b>Expanded rail</b> again; KPIs read left to right in mono', '<b>Primary action:</b> practise the weakest category', 'Calendar heatmap, points line, category radar vs platform average']],
+  ['s-lobby', 'Multiplayer lobby', scrLobby, ['Three real waiting rooms and twelve finished games', '<b>Primary action:</b> Create room; Join on each row', 'Games you played are tinted; round-win chart highlights you']],
+  ['s-room', 'Live game room', scrRoom, ['Round bar with a 120 s timer and a progress line that drains', 'Standings use the real statuses: Solved, Wrong answer, Working', 'Power-ups disabled because demo_player has 0']]
+];
+function buildScreens() {
+  document.getElementById('screen-list').innerHTML = SCREENS.map(([id, title, fn, notes], i) => `
+    <article class="screen" id="${id}" aria-labelledby="${id}-t">
+      <header class="screen-h"><span class="sn">02.${i + 1}</span><h3 id="${id}-t">${title}</h3><ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul></header>
+      <div class="frame-wrap"><div class="frame">${fn()}</div></div>
+    </article>`).join('');
+}
+function fitFrames() {
+  document.querySelectorAll('.frame-wrap').forEach((w) => {
+    const s = w.clientWidth / 1440;
+    w.firstElementChild.style.transform = `scale(${s})`;
+    w.style.height = (900 * s) + 'px';
+  });
+}
+
+/* ───────── ECharts ───────── */
+const heat = (t) => [t.heat0, t.heat1, t.heat2, t.heat3, t.heat4];
+function buildTheme(m) {
+  const t = TOKENS[m];
+  const axis = {
+    axisLine: { show: true, lineStyle: { color: t.border } },
+    axisTick: { show: false },
+    axisLabel: { color: t.subtle, fontFamily: MONO, fontSize: 10 },
+    splitLine: { show: false, lineStyle: { color: t.border, type: [3, 3] } },
+    splitArea: { show: false },
+    nameTextStyle: { color: t.subtle, fontFamily: FONT, fontSize: 11 }
+  };
+  return {
+    color: [t.chart1, t.chart2, t.chart3, t.chartNeutral],
+    backgroundColor: 'transparent',
+    textStyle: { fontFamily: FONT, color: t.muted },
+    title: { textStyle: { color: t.text, fontSize: 13, fontWeight: 600, fontFamily: FONT }, subtextStyle: { color: t.subtle } },
+    legend: { textStyle: { color: t.muted, fontSize: 11, fontFamily: FONT }, itemWidth: 12, itemHeight: 3, icon: 'rect', itemGap: 14 },
+    tooltip: {
+      backgroundColor: t.surface, borderColor: t.borderStrong, borderWidth: 1, padding: [7, 9],
+      textStyle: { color: t.text, fontSize: 12, fontFamily: FONT },
+      extraCssText: 'border-radius:4px;box-shadow:' + t.shadowPop + ';',
+      axisPointer: { lineStyle: { color: t.control, width: 1 }, crossStyle: { color: t.control }, shadowStyle: { color: m === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(13,21,32,0.05)' } }
+    },
+    categoryAxis: axis,
+    timeAxis: axis,
+    valueAxis: Object.assign({}, axis, { axisLine: { show: false }, splitLine: { show: true, lineStyle: { color: t.border, type: [3, 3] } } }),
+    line: { symbol: 'none', symbolSize: 5, lineStyle: { width: 1.75 }, emphasis: { lineStyle: { width: 2 } } },
+    bar: { barMaxWidth: 18, itemStyle: { borderRadius: [2, 2, 0, 0] } },
+    radar: { axisName: { color: t.muted, fontSize: 11, fontFamily: FONT }, axisLine: { lineStyle: { color: t.border } }, splitLine: { lineStyle: { color: t.border } }, splitArea: { show: false } },
+    visualMap: { textStyle: { color: t.subtle, fontSize: 10 }, inRange: { color: heat(t) } },
+    calendar: { itemStyle: { color: t.surface2, borderColor: t.surface, borderWidth: 3 }, splitLine: { show: false }, dayLabel: { color: t.subtle, fontSize: 10, fontFamily: MONO }, monthLabel: { color: t.subtle, fontSize: 11, fontFamily: FONT }, yearLabel: { show: false } },
+    heatmap: { itemStyle: { borderColor: t.surface, borderWidth: 2 } }
+  };
+}
+const ttRows = (title, rows) => {
+  const t = T();
+  return `<div style="font:600 12px ${FONT};color:${t.text};margin-bottom:5px">${title}</div>` + rows.map(([c, n, v]) => `<div style="display:flex;align-items:center;gap:8px;min-width:170px;font:12px/1.7 ${FONT}"><span style="width:8px;height:8px;border-radius:2px;background:${c};flex:none"></span><span style="flex:1;color:${t.muted}">${n}</span><span style="font-family:${MONO};color:${t.text}">${v}</span></div>`).join('');
+};
+const CHARTS = [];
+const reg = (id, fn) => CHARTS.push({ id, fn });
+function renderChart(c) {
+  const el = document.getElementById(c.id);
+  if (!el || !window.echarts) return;
+  const old = echarts.getInstanceByDom(el);
+  if (old) old.dispose();
+  const inst = echarts.init(el, 'cdb-' + MODE, { renderer: 'canvas' });
+  inst.setOption(c.fn(T()));
+}
+function renderCharts() { CHARTS.forEach(renderChart); }
+const renderById = (id) => { const c = CHARTS.find((x) => x.id === id); if (c) renderChart(c); };
+const DAYS = (from, to) => { const out = []; const d = new Date(from + 'T00:00:00Z'); const e = new Date(to + 'T00:00:00Z'); while (d <= e) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } return out; };
+const fillForward = (points, days) => { let i = 0, v = 0; return days.map((d) => { while (i < points.length && points[i][0] <= d) { v = points[i][1]; i++; } return v; }); };
+const rolling = D.daily.map((d, i) => { const w = D.daily.slice(Math.max(0, i - 6), i + 1); const s = sum(w.map((x) => x.submissions)); return s ? Math.round(sum(w.map((x) => x.accepted)) / s * 100) : null; });
+
+function registerCharts() {
+  reg('c-ds-1', (t) => {
+    const d = D.daily.slice(-30), r = rolling.slice(-30);
+    return {
+      grid: { left: 30, right: 36, top: 12, bottom: 22 },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps) => ttRows(fmtD(ps[0].name), [[t.chartNeutral, 'Submissions', ps[0].value], [t.chart1, 'Accepted', ps[1].value], [t.chart2, '7-day acceptance', ps[2].value + '%']]) },
+      xAxis: { type: 'category', data: d.map((x) => x.date), axisLabel: { formatter: (v) => fmtD(v), interval: 6 } },
+      yAxis: [{ type: 'value', splitNumber: 3 }, { type: 'value', min: 0, max: 100, splitNumber: 2, splitLine: { show: false }, axisLabel: { formatter: '{value}%' } }],
+      series: [
+        { name: 'Submissions', type: 'bar', data: d.map((x) => x.submissions), itemStyle: { color: t.chartNeutral }, barWidth: '62%' },
+        { name: 'Accepted', type: 'bar', data: d.map((x) => x.accepted), itemStyle: { color: t.chart1 }, barWidth: '62%', barGap: '-100%' },
+        { name: '7-day acceptance', type: 'line', yAxisIndex: 1, data: r, lineStyle: { color: t.chart2, width: 1.5 }, itemStyle: { color: t.chart2 } }
+      ]
+    };
+  });
+  reg('c-ds-2', (t) => {
+    const top = D.topHistory.slice(0, 3);
+    const days = DAYS(top.map((h) => h.points[0][0]).sort()[0], D.generatedAt.slice(0, 10));
+    return {
+      grid: { left: 34, right: 12, top: 30, bottom: 22 },
+      legend: { top: 0, left: 0, data: top.map((h) => h.username) },
+      tooltip: { trigger: 'axis', formatter: (ps) => ttRows(fmtD(ps[0].name), ps.map((p) => [p.color, p.seriesName, p.value + ' pts'])) },
+      xAxis: { type: 'category', data: days, boundaryGap: false, axisLabel: { formatter: (v) => fmtD(v), interval: 24 } },
+      yAxis: { type: 'value', splitNumber: 3 },
+      series: top.map((h) => ({ name: h.username, type: 'line', step: 'end', data: fillForward(h.points, days) }))
+    };
+  });
+  reg('c-sp-score', (t) => ({
+    animation: false,
+    grid: { left: 2, right: 6, top: 8, bottom: 4 },
+    xAxis: { type: 'time', show: false },
+    yAxis: { type: 'value', show: false, min: 0 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'line' }, formatter: (ps) => ttRows(fmtD(new Date(ps[0].value[0]).toISOString()), [[t.chart1, 'Points from solves', ps[0].value[1]]]) },
+    series: [{ type: 'line', step: 'end', data: P.scoreHistory, symbol: 'none', lineStyle: { color: t.chart1, width: 1.5 }, areaStyle: { color: t.chart1, opacity: 0.1 } }]
+  }));
+  reg('c-sp-plat', (t) => ({
+    animation: false,
+    grid: { left: 0, right: 0, top: 6, bottom: 2 },
+    xAxis: { type: 'category', show: false, data: D.daily.map((d) => d.date) },
+    yAxis: { type: 'value', show: false },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps) => ttRows(fmtD(ps[0].name), [[t.chartNeutral, 'Submissions', ps[0].value], [t.chart1, 'Accepted', ps[1].value]]) },
+    series: [
+      { type: 'bar', data: D.daily.map((d) => d.submissions), itemStyle: { color: t.chartNeutral, borderRadius: 0 }, barWidth: '72%' },
+      { type: 'bar', data: D.daily.map((d) => d.accepted), itemStyle: { color: t.chart1, borderRadius: 0 }, barWidth: '72%', barGap: '-100%' }
+    ]
+  }));
+  reg('c-activity', (t) => ({
+    grid: { left: 30, right: 40, top: 14, bottom: 24 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps) => ttRows(fmtD(ps[0].name), [[t.chartNeutral, 'Submissions', ps[0].value], [t.chart1, 'Accepted', ps[1].value], [t.chart2, '7-day acceptance', ps[2].value == null ? '–' : ps[2].value + '%']]) },
+    xAxis: { type: 'category', data: D.daily.map((d) => d.date), axisLabel: { formatter: (v) => fmtD(v), interval: 14 } },
+    yAxis: [{ type: 'value', splitNumber: 3 }, { type: 'value', min: 0, max: 100, splitNumber: 2, splitLine: { show: false }, axisLabel: { formatter: '{value}%' } }],
+    series: [
+      { name: 'Submissions', type: 'bar', data: D.daily.map((d) => d.submissions), itemStyle: { color: t.chartNeutral, borderRadius: [1, 1, 0, 0] }, barWidth: '64%' },
+      { name: 'Accepted', type: 'bar', data: D.daily.map((d) => d.accepted), itemStyle: { color: t.chart1, borderRadius: [1, 1, 0, 0] }, barWidth: '64%', barGap: '-100%' },
+      { name: '7-day acceptance', type: 'line', yAxisIndex: 1, data: rolling, lineStyle: { color: t.chart2, width: 1.5 }, itemStyle: { color: t.chart2 } }
+    ]
+  }));
+  reg('c-diffacc', (t) => ({
+    grid: { left: 58, right: 40, top: 4, bottom: 4 },
+    xAxis: { type: 'value', max: 100, show: false },
+    yAxis: { type: 'category', data: ['Hard', 'Medium', 'Easy'], axisLine: { show: false }, axisLabel: { color: t.muted, fontFamily: FONT, fontSize: 12 } },
+    tooltip: { trigger: 'item', formatter: (p) => { const s = DS[p.name]; return ttRows(p.name, [[t.chart1, 'Acceptance', s.acceptance + '%'], [t.chartNeutral, 'Accepted / attempts', s.accepted + ' / ' + s.attempts], [t.chartNeutral, 'Challenges', s.challenges]]); } },
+    series: [{ type: 'bar', data: ['Hard', 'Medium', 'Easy'].map((k) => DS[k].acceptance), barWidth: 12, showBackground: true, backgroundStyle: { color: t.surface3, borderRadius: 2 }, itemStyle: { color: t.chart1, borderRadius: 2 }, label: { show: true, position: 'right', formatter: '{c}%', fontFamily: MONO, color: t.text, fontSize: 12 } }]
+  }));
+  reg('c-heat', (t) => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const data = []; let max = 0;
+    D.hourly.forEach((row, di) => row.forEach((v, h) => { data.push([h, di, v]); max = Math.max(max, v); }));
+    return {
+      grid: { left: 34, right: 6, top: 6, bottom: 22 },
+      tooltip: { trigger: 'item', formatter: (p) => ttRows(`${days[p.value[1]]} ${pad(p.value[0])}:00–${pad(p.value[0] + 1)}:00`, [[t.chart1, 'Submissions', p.value[2]]]) },
+      xAxis: { type: 'category', data: [...Array(24).keys()].map(pad), axisLine: { show: false }, axisLabel: { interval: 2 } },
+      yAxis: { type: 'category', data: days, inverse: true, axisLine: { show: false } },
+      visualMap: { show: false, min: 0, max, inRange: { color: heat(t) } },
+      series: [{ type: 'heatmap', data, itemStyle: { borderColor: t.surface, borderWidth: 2, borderRadius: 2 }, emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } } }]
+    };
+  });
+  reg('c-cmp-line', (t) => {
+    const withHist = CMP.filter((u) => HIST[u]);
+    const start = withHist.map((u) => HIST[u][0][0]).sort()[0] || '2026-07-21';
+    const days = DAYS(start, D.generatedAt.slice(0, 10));
+    return {
+      grid: { left: 40, right: 36, top: 12, bottom: 22 },
+      tooltip: { trigger: 'axis', formatter: (ps) => ttRows(fmtD(ps[0].name), ps.map((p) => [p.color, p.seriesName, p.value + ' pts'])) },
+      xAxis: { type: 'category', data: days, boundaryGap: false, axisLabel: { formatter: (v) => fmtD(v), interval: 20 } },
+      yAxis: { type: 'value', splitNumber: 4 },
+      series: withHist.map((u) => ({ name: u, type: 'line', step: 'end', data: fillForward(HIST[u], days), lineStyle: { color: cmpColor(u), width: u === ME ? 2 : 1.5 }, itemStyle: { color: cmpColor(u) }, endLabel: { show: true, formatter: (p) => p.value, fontFamily: MONO, fontSize: 10, color: cmpColor(u), distance: 4 } }))
+    };
+  });
+  reg('c-cmp-radar', (t) => {
+    const maxW = Math.max(...Object.values(RW));
+    const ind = [{ name: 'Score', max: LB[0].score }, { name: 'Solved', max: D.totals.challenges }, { name: 'Accuracy', max: 100 }, { name: 'Badges', max: BADGES_ALL.length }, { name: 'Round wins', max: maxW }];
+    return {
+      tooltip: { trigger: 'item', formatter: (p) => ttRows(p.name, ind.map((x, i) => [cmpColor(p.name), x.name, p.value[i] + (x.name === 'Accuracy' ? '%' : '')])) },
+      radar: { center: ['50%', '54%'], radius: '70%', indicator: ind, splitNumber: 4, shape: 'polygon', axisName: { color: t.muted, fontSize: 11, fontFamily: FONT } },
+      series: [{ type: 'radar', symbol: 'circle', symbolSize: 4, data: CMP.map((u) => { const r = lbOf(u); return { name: u, value: [r.score, r.solved, r.accuracy, r.badges.length, RW[u] || 0], lineStyle: { color: cmpColor(u), width: u === ME ? 2 : 1.5 }, itemStyle: { color: cmpColor(u) }, areaStyle: { color: cmpColor(u), opacity: 0.08 } }; }) }]
+    };
+  });
+  reg('c-cal', (t) => {
+    const start = '2026-07-27', end = '2026-11-15';
+    const data = DAYS(start, end).map((d) => [d, P.calendar[d] || 0]);
+    return {
+      tooltip: { formatter: (p) => ttRows(fmtD(p.value[0]), [[t.chart1, 'Submissions', p.value[1]]]) },
+      visualMap: { show: false, type: 'piecewise', pieces: [{ value: 0, color: t.heat0 }, { value: 1, color: t.heat1 }, { value: 2, color: t.heat2 }, { value: 3, color: t.heat3 }, { min: 4, color: t.heat4 }] },
+      calendar: { range: [start, end], top: 22, left: 36, right: 6, bottom: 4, cellSize: ['auto', 'auto'], orient: 'horizontal', dayLabel: { firstDay: 1, nameMap: ['', 'Mon', '', 'Wed', '', 'Fri', ''], color: t.subtle, fontFamily: MONO, fontSize: 10 }, monthLabel: { color: t.subtle, fontFamily: FONT, fontSize: 11 }, itemStyle: { color: t.heat0, borderColor: t.surface, borderWidth: 3 }, splitLine: { show: false }, yearLabel: { show: false } },
+      series: [{ type: 'heatmap', coordinateSystem: 'calendar', data }]
+    };
+  });
+  reg('c-pscore', (t) => ({
+    grid: { left: 34, right: 14, top: 14, bottom: 22 },
+    tooltip: { trigger: 'axis', formatter: (ps) => ttRows(fmtD(new Date(ps[0].value[0]).toISOString()), [[t.chart1, 'Points from solves', ps[0].value[1]]]) },
+    xAxis: { type: 'time', axisLabel: { formatter: (v) => fmtD(new Date(v).toISOString()), hideOverlap: true }, splitNumber: 4 },
+    yAxis: { type: 'value', splitNumber: 4 },
+    series: [{ type: 'line', step: 'end', data: P.scoreHistory, symbol: 'circle', symbolSize: 4, showSymbol: true, lineStyle: { color: t.chart1, width: 1.75 }, itemStyle: { color: t.chart1 }, areaStyle: { color: t.chart1, opacity: 0.08 } }]
+  }));
+  reg('c-radar', (t) => {
+    const short = { 'Dynamic Programming': 'DP', 'Sorting & Searching': 'Sort/Search', 'Bit Manipulation': 'Bits', 'Two Pointers': 'Two Ptr' };
+    const ind = P.byCategory.map((c) => ({ name: short[c.name] || c.name, max: 100 }));
+    const you = P.byCategory.map((c) => rate(c.solved, c.total));
+    const avg = P.byCategory.map((c) => CAT_AVG[c.name]);
+    return {
+      tooltip: { trigger: 'item', formatter: (p) => ttRows(p.name, P.byCategory.map((c, i) => [p.color, c.name, p.value[i] + '%'])) },
+      radar: { center: ['50%', '52%'], radius: '58%', indicator: ind, splitNumber: 4, axisName: { color: t.muted, fontSize: 10.5, fontFamily: FONT } },
+      series: [{ type: 'radar', symbol: 'none', data: [
+        { name: 'Platform average', value: avg, lineStyle: { color: t.subtle, width: 1.25, type: [4, 3] }, itemStyle: { color: t.subtle } },
+        { name: ME, value: you, lineStyle: { color: t.chart1, width: 1.75 }, itemStyle: { color: t.chart1 }, areaStyle: { color: t.chart1, opacity: 0.14 } }
+      ] }]
+    };
+  });
+  reg('c-pdiff', (t) => {
+    const ds = P.byDifficulty.slice().reverse();
+    return {
+      grid: { left: 58, right: 56, top: 6, bottom: 4 },
+      xAxis: { type: 'value', max: 100, show: false },
+      yAxis: [
+        { type: 'category', data: ds.map((d) => d.difficulty), axisLine: { show: false }, axisLabel: { color: t.muted, fontFamily: FONT, fontSize: 12 } },
+        { type: 'category', position: 'right', data: ds.map((d) => d.solved + ' / ' + d.total), axisLine: { show: false }, axisLabel: { color: t.text, fontFamily: MONO, fontSize: 12 } }
+      ],
+      tooltip: { trigger: 'item', formatter: (p) => { const d = ds[p.dataIndex]; return ttRows(d.difficulty, [[t.chart1, 'Solved', d.solved + ' / ' + d.total], [t.chartNeutral, 'Platform acceptance', DS[d.difficulty].acceptance + '%']]); } },
+      series: [{ type: 'bar', data: ds.map((d) => rate(d.solved, d.total)), barWidth: 14, showBackground: true, backgroundStyle: { color: t.surface3, borderRadius: 2 }, itemStyle: { color: t.chart1, borderRadius: 2 } }]
+    };
+  });
+  reg('c-wins', (t) => {
+    const rows = Object.entries(RW).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 9);
+    return {
+      grid: { left: 112, right: 28, top: 0, bottom: 4 },
+      xAxis: { type: 'value', show: false, max: Math.max(...rows.map((r) => r[1])) },
+      yAxis: { type: 'category', inverse: true, data: rows.map((r) => r[0]), axisLine: { show: false }, axisLabel: { color: t.muted, fontFamily: FONT, fontSize: 12, formatter: (v) => (v === ME ? '{you|' + v + '}' : v), rich: { you: { color: t.accentText, fontWeight: 600, fontFamily: FONT, fontSize: 12 } } } },
+      tooltip: { trigger: 'item', formatter: (p) => ttRows(p.name, [[p.color, 'Rounds won', p.value]]) },
+      series: [{ type: 'bar', barWidth: 10, data: rows.map((r) => ({ value: r[1], itemStyle: { color: r[0] === ME ? t.chart1 : t.subtle, borderRadius: 2 } })), label: { show: true, position: 'right', fontFamily: MONO, fontSize: 11, color: t.text } }]
+    };
+  });
+}
+
+/* ───────── interactions ───────── */
+function setMode(m) {
+  MODE = m;
+  document.documentElement.setAttribute('data-theme', m);
+  try { localStorage.setItem('cdb-a-theme', m); } catch (e) {}
+  document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  buildComponentSwatchesOnly();
+  refreshCompare(false);
+  renderCharts();
+}
+function buildComponentSwatchesOnly() {
+  const t = T();
+  const el = document.getElementById('chart-swatches');
+  if (!el) return;
+  el.querySelectorAll('.cs i').forEach((i, k) => { i.style.background = t[['chart1', 'chart2', 'chart3', 'chartNeutral'][k]]; });
+  el.querySelectorAll('.ramp i').forEach((i, k) => { i.style.background = t['heat' + k]; });
+}
+function toast(title, msg) {
+  const host = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast enter';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `${ic('circleCheck', 'ti')}<div><strong>${title}</strong><p>${msg}</p></div><button class="btn btn-ghost btn-xs btn-icon" type="button" aria-label="Dismiss">${ic('x', 'i-sm')}</button>`;
+  el.querySelector('button').addEventListener('click', () => el.remove());
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+function refreshChallenges() {
+  const body = document.getElementById('ch-body');
+  if (!body) return;
+  body.innerHTML = chBody();
+  const n = chRows().length;
+  document.getElementById('ch-count').innerHTML = `Showing <b>${n}</b> of ${CHS.length}`;
+  const names = { id: '#', title: 'Title', category: 'Category', difficulty: 'Difficulty', tests: 'Tests', hints: 'Hints', solvedBy: 'Solved by', acceptance: 'Acceptance', attempts: 'Attempts', pts: 'Points' };
+  const dirTxt = chState.dir > 0 ? (['title', 'category'].includes(chState.sort) ? 'A to Z' : 'lowest first') : (['title', 'category'].includes(chState.sort) ? 'Z to A' : 'highest first');
+  document.getElementById('ch-sort').innerHTML = `sorted by <b>${names[chState.sort]}, ${dirTxt}</b>`;
+  document.querySelectorAll('#ch-tbl th[data-sort]').forEach((th) => {
+    const k = th.dataset.sort;
+    if (k === chState.sort) th.setAttribute('aria-sort', chState.dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+    th.querySelector('svg').outerHTML = ic(k === chState.sort ? (chState.dir > 0 ? 'arrowUp' : 'arrowDown') : 'arrowUpDown', 'i-xs');
+  });
+}
+function refreshCompare(charts = true) {
+  const b = document.getElementById('lb-body');
+  if (!b) return;
+  b.innerHTML = lbRows();
+  document.getElementById('cmp-chips').innerHTML = cmpChips();
+  document.getElementById('cmp-tbl').innerHTML = cmpTable();
+  document.getElementById('cmp-n').textContent = CMP.length;
+  document.getElementById('cmp-meta').textContent = `${CMP.length} of 3 players`;
+  if (charts) { renderById('c-cmp-line'); renderById('c-cmp-radar'); }
+}
+function wire() {
+  document.querySelectorAll('[data-mode]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === MODE));
+    b.addEventListener('click', () => setMode(b.dataset.mode));
+  });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href="#"]');
+    if (a) e.preventDefault();
+    const tg = e.target.closest('[data-toast]');
+    if (tg) toast('Accepted · +20 pts', `Two Sum passed 4 of 4 tests in 0.72 ms. Score ${ME_LB.score} → ${ME_LB.score + 20}.`);
+    const dl = e.target.closest('[data-open-dialog]');
+    if (dl) { const d = document.getElementById('hint-dialog'); if (d.showModal) d.showModal(); }
+    const rt = e.target.closest('[data-rail-toggle]');
+    if (rt) {
+      const app = rt.closest('.app');
+      const c = app.classList.toggle('collapsed');
+      rt.setAttribute('aria-expanded', String(!c));
+      rt.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar');
+      rt.querySelector('svg').outerHTML = ic(c ? 'panelOpen' : 'panelClose');
+      setTimeout(() => app.querySelectorAll('.chart, .spark, [id^="c-"]').forEach((el) => { const i = window.echarts && echarts.getInstanceByDom(el); if (i) i.resize(); }), 200);
+    }
+    const sv = e.target.closest('[data-seg] button');
+    if (sv) sv.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x === sv)));
+    const tb = e.target.closest('[data-tabs] .tab');
+    if (tb && !tb.disabled) tb.parentElement.querySelectorAll('.tab').forEach((x) => { x.setAttribute('aria-selected', String(x === tb)); x.classList.remove('is-hover', 'is-focus'); });
+    const cg = e.target.closest('[data-chipgroup] .chip-btn');
+    if (cg && !cg.disabled) cg.setAttribute('aria-pressed', String(cg.getAttribute('aria-pressed') !== 'true'));
+    const view = e.target.closest('#ch-views button');
+    if (view) {
+      chState.view = view.dataset.view;
+      document.querySelectorAll('#ch-views button').forEach((x) => x.setAttribute('aria-selected', String(x === view)));
+      refreshChallenges();
+    }
+    const th = e.target.closest('#ch-tbl th[data-sort] .th-sort');
+    if (th) {
+      const k = th.parentElement.dataset.sort;
+      if (chState.sort === k) chState.dir *= -1; else { chState.sort = k; chState.dir = ['solvedBy', 'attempts', 'pts', 'tests', 'hints'].includes(k) ? -1 : 1; }
+      refreshChallenges();
+    }
+    const un = e.target.closest('[data-uncmp]');
+    if (un) { CMP = CMP.filter((u) => u !== un.dataset.uncmp); refreshCompare(); }
+  });
+  document.addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-cmp]');
+    if (cb) {
+      const u = cb.dataset.cmp;
+      if (cb.checked && !CMP.includes(u) && CMP.length < 3) CMP.push(u);
+      if (!cb.checked) CMP = CMP.filter((x) => x !== u);
+      refreshCompare();
+    }
+    const f = e.target.closest('#ch-tbl select[data-f]');
+    if (f) { chState[f.dataset.f] = f.value; refreshChallenges(); }
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'ch-q' || (e.target.dataset && e.target.dataset.f === 'q')) {
+      chState.q = e.target.value.trim();
+      refreshChallenges();
+    }
+  });
+  let rz;
+  window.addEventListener('resize', () => {
+    fitFrames();
+    clearTimeout(rz);
+    rz = setTimeout(() => ['c-ds-1', 'c-ds-2'].forEach((id) => { const el = document.getElementById(id); const i = el && window.echarts && echarts.getInstanceByDom(el); if (i) i.resize(); }), 120);
+  });
+}
+
+/* ───────── boot ───────── */
+const nameFields = () => document.querySelectorAll('input:not([name]):not([id]), select:not([name]):not([id])').forEach((el, i) => { el.name = 'spec-field-' + i; });
+buildPalette();
+buildMatrix();
+buildComponentSheet();
+buildScreens();
+nameFields();
+fitFrames();
+wire();
+if (window.echarts) {
+  echarts.registerTheme('cdb-light', buildTheme('light'));
+  echarts.registerTheme('cdb-dark', buildTheme('dark'));
+  registerCharts();
+  renderCharts();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitFrames(); renderCharts(); });
+} else {
+  document.querySelectorAll('[id^="c-"]').forEach((el) => { el.innerHTML = '<div class="subtle" style="font-size:12px;padding:8px">Charts need ECharts from cdn.jsdelivr.net.</div>'; });
+}
+})();
+</script>
+</body>
+</html>

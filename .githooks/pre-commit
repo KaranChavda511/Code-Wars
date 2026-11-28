@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Code-Wars pre-commit gate: ESLint on the staged files, then the type-check, for each package
+# (backend-cdb, frontend-cdb) that has staged JS changes. Takes a few seconds.
+#
+# Enabled automatically by the `prepare` npm script in either package
+# (`git config core.hooksPath .githooks`), so `npm install` turns it on. No husky needed.
+#
+# Bypass in a genuine emergency:  git commit --no-verify
+set -uo pipefail
+root="$(git rev-parse --show-toplevel)" || exit 0
+cd "$root" || exit 0
+
+check_package() {
+  local pkg="$1"
+  local files
+  files=$(git diff --cached --name-only --diff-filter=ACMR -- "$pkg/*.js" "$pkg/*.jsx" "$pkg/*.mjs" | sed "s|^$pkg/||")
+  [ -z "$files" ] && return 0
+
+  if [ ! -d "$pkg/node_modules" ]; then
+    echo "pre-commit: $pkg/node_modules missing, run 'npm install' in $pkg first." >&2
+    return 1
+  fi
+
+  echo "pre-commit: $pkg eslint on $(echo "$files" | wc -l | tr -d ' ') staged file(s)..."
+  # shellcheck disable=SC2086
+  (cd "$pkg" && npx --no-install eslint --no-warn-ignored $files) || {
+    echo "pre-commit: BLOCKED, eslint failed in $pkg. Fix it, or bypass with --no-verify." >&2
+    return 1
+  }
+
+  echo "pre-commit: $pkg typecheck..."
+  (cd "$pkg" && npm run --silent typecheck) || {
+    echo "pre-commit: BLOCKED, typecheck failed in $pkg. Fix it, or bypass with --no-verify." >&2
+    return 1
+  }
+}
+
+status=0
+check_package backend-cdb || status=1
+check_package frontend-cdb || status=1
+exit $status

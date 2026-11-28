@@ -1,24 +1,11 @@
-import './DifficultyBadge.css';
+import { getDifficulty } from '../../utils/challenge.js';
 
-const DifficultyBadge = ({ difficulty }) => {
-    const getDifficultyClass = () => {
-      switch (difficulty?.toLowerCase()) {
-        case 'easy':
-          return 'easy';
-        case 'medium':
-          return 'medium';
-        case 'hard':
-          return 'hard';
-        default:
-          return '';
-      }
-    };
-  
-    return (
-      <span className={`difficulty-badge ${getDifficultyClass()}`}>
-        {difficulty || 'Unknown'}
-      </span>
-    );
-  };
-  
-  export default DifficultyBadge;
+const TONE = { Easy: 'badge-success', Medium: 'badge-warning', Hard: 'badge-danger' };
+
+/** Easy / Medium / Hard pill. Accepts the challenge (preferred) or a raw difficulty string. */
+const DifficultyBadge = ({ challenge = undefined, difficulty = undefined }) => {
+  const level = getDifficulty(challenge ?? { difficulty });
+  return <span className={`badge ${TONE[level]}`}>{level}</span>;
+};
+
+export default DifficultyBadge;

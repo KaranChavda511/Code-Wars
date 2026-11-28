@@ -1,54 +1,25 @@
-import { Routes, Route } from 'react-router-dom';
-import Layout from './components/Shared/Layout.jsx';
-import PrivateRoute from './components/Shared/PrivateRoute.jsx';
-import Home from './pages/Home.jsx';
-import ChallengePage from './pages/ChallengePage.jsx';
-import MultiplayerPage from './pages/MultiplayerPage.jsx';
-import LeaderboardPage from './pages/LeaderboardPage.jsx';
-import ProfilePage from './pages/ProfilePage.jsx';
-import AdminPage from './pages/AdminPage.jsx';
-import Login from './components/Auth/Login.jsx';
-import Signup from './components/Auth/Signup.jsx';
-// import ChallengeList from './components/Challenges/ChallengeList.jsx'
-import AllChallengeList from './components/Challenges/AllChallengeList.jsx'
-import NotFoundPage from './pages/NotFoundPage.jsx';
-import './assets/variables.css';
+import { Outlet, ScrollRestoration } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext.jsx';
+import { SocketProvider } from './contexts/SocketContext.jsx';
+import { ChallengeProvider } from './contexts/ChallengeContext.jsx';
+import { scrollKeyFor } from './utils/authModal.js';
 
-
-
+/**
+ * Root route element: the data providers that need the router (AuthProvider navigates on
+ * logout) and window scroll restoration: back/forward restores the position, a new navigation
+ * starts at the top. An auth modal shares its background page's scroll key, so opening it
+ * never moves the page underneath.
+ */
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Layout />}>
-        {/* Public Routes */}
-        <Route index element={<Home />} />
-        {/* <Route path="/challenges" element={<ChallengePage />} /> */}
-        <Route path="/challenges" element={<AllChallengeList />} />
-        <Route path="/challenges/:id" element={<ChallengePage />} />
-        {/* <Route path="/challenges/:id" element={<ChallengeView />} /> */}
-        <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        {/* Private Routes */}
-        <Route element={<PrivateRoute />}>
-          <Route path="/profile/*" element={<ProfilePage />} />
-          <Route path="/multiplayer/*" element={<MultiplayerPage />} />
-        </Route>
-
-        {/* Admin Routes */}
-        <Route element={<PrivateRoute adminOnly />}>
-          <Route path="/admin/*" element={<AdminPage />} />
-        </Route>
-
-        {/* 404 Catch All */}
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
-    // <>
-    //   <h1 class="text-3xl bg-gray-500 font-bold underline">
-    //     Hello world!
-    //   </h1>
-    // </>
+    <AuthProvider>
+      <ChallengeProvider>
+        <SocketProvider>
+          <ScrollRestoration getKey={scrollKeyFor} />
+          <Outlet />
+        </SocketProvider>
+      </ChallengeProvider>
+    </AuthProvider>
   );
 }
 

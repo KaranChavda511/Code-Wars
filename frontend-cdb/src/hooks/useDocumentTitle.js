@@ -1,12 +1,14 @@
-import React,{ useEffect } from 'react';
+import { useEffect } from 'react';
 
-const useDocumentTitle = (title, dependencies = []) => {
+const DEFAULT_TITLE = 'CDB - Code Debugging Battle';
+
+const useDocumentTitle = (title) => {
   useEffect(() => {
     document.title = title;
     return () => {
-      document.title = 'CDB - Code Debugging Battle';
+      document.title = DEFAULT_TITLE;
     };
-  }, [title, ...dependencies]);
+  }, [title]);
 };
 
 export default useDocumentTitle;

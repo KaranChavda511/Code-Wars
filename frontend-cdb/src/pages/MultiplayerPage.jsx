@@ -1,29 +1,19 @@
-import React,{ useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
-import { useAuth } from '../contexts/AuthContext.jsx';
-import MultiplayerLobby from '../components/Multiplayer/Lobby.jsx';
-import GameRoom from '../components/Multiplayer/GameRoom.jsx';
-import './MultiplayerPage.css';
+import Lobby from '../components/Multiplayer/Lobby.jsx';
+import Room from '../components/Multiplayer/Room.jsx';
 
-const MultiplayerPage = () => {
-  useDocumentTitle('Multiplayer - CDB');
-  const { user } = useAuth();
-  const [activeRooms, setActiveRooms] = useState([]);
-
-  if (!user) return <Navigate to="/login" />;
-
-  return (
-    <div className="multiplayer-page">
-      <Routes>
-        <Route 
-          path="/" 
-          element={<MultiplayerLobby activeRooms={activeRooms} />} 
-        />
-        <Route path="/:roomId" element={<GameRoom />} />
-      </Routes>
-    </div>
-  );
+const LobbyPage = () => {
+  useDocumentTitle('Lobby - CDB');
+  return <Lobby />;
 };
+
+// Behind PrivateRoute, so the user is always signed in here. The room sets its own title.
+const MultiplayerPage = () => (
+  <Routes>
+    <Route index element={<LobbyPage />} />
+    <Route path=":roomId" element={<Room />} />
+  </Routes>
+);
 
 export default MultiplayerPage;

@@ -11,8 +11,8 @@ let client = null;
 const getClient = () => {
   if (!env.GEMINI_API_KEY) return null;
   if (!client) {
-    client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-    logger.info(`Gemini client initialized (model: ${env.GEMINI_MODEL})`);
+    client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY, apiVersion: env.GEMINI_API_VERSION });
+    logger.info(`Gemini client initialized (model: ${env.GEMINI_MODEL}, API ${env.GEMINI_API_VERSION})`);
   }
   return client;
 };

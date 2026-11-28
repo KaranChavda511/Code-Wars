@@ -1,76 +1,121 @@
-import React,{ useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import { toast } from 'sonner';
 import { useAuth } from '../../contexts/AuthContext.jsx';
-import { toast } from 'react-hot-toast';
 import API from '../../services/api.js';
+import { getErrorMessage } from '../../services/errors.js';
+import useDocumentTitle from '../../hooks/useDocumentTitle.js';
+import { fieldErrorsFrom, validateSignup } from '../../utils/formErrors.js';
+import Button from '../ui/button.jsx';
+import AuthField from './AuthField.jsx';
 
-const Signup = () => {
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+/**
+ * The sign-up form (inside AuthModal). Creating the account signs you in; AuthModal then
+ * continues to the intended page or back to the page underneath.
+ * @param {{ onSwitch: () => void }} props
+ */
+const Signup = ({ onSwitch }) => {
+  useDocumentTitle('Sign up - CDB');
   const { login } = useAuth();
-  const navigate = useNavigate();
+  const [values, setValues] = useState({ username: '', email: '', password: '', confirm: '' });
+  const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const set = (key) => (e) => {
+    setValues((v) => ({ ...v, [key]: e.target.value }));
+    if (errors[key]) setErrors((x) => ({ ...x, [key]: undefined }));
+    setFormError('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsLoading(true);
+    const found = validateSignup(values);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setIsSubmitting(true);
     try {
-      const { data } = await API.post('/users/signup', { 
-        username, 
-        email, 
-        password 
+      const { data } = await API.post('/users/signup', {
+        username: values.username.trim(),
+        email: values.email.trim(),
+        password: values.password,
       });
       login(data.token, data.user);
-      toast.success('Account created successfully');
-      navigate('/');
+      toast.success('Account created', { description: `Signed in as ${data.user?.username ?? values.username}.` });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Signup failed');
-    } finally {
-      setIsLoading(false);
+      const fields = fieldErrorsFrom(error);
+      setErrors(fields);
+      if (!Object.keys(fields).length) setFormError(getErrorMessage(error, 'Could not create the account.'));
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-container">
-      <h2>Create an Account</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Username</label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label>Email</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label>Password (min 6 characters)</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength="6"
-            required
-          />
-        </div>
-        <button type="submit" disabled={isLoading}>
-          {isLoading ? 'Creating account...' : 'Sign Up'}
-        </button>
-      </form>
+    <form className="auth-form" onSubmit={handleSubmit} noValidate>
+      <header className="auth-head">
+        <DialogPrimitive.Title className="auth-title">Create account</DialogPrimitive.Title>
+        <p className="auth-sub">Free. Under a minute.</p>
+      </header>
+      <AuthField
+        id="signup-username"
+        label="Username"
+        value={values.username}
+        onChange={set('username')}
+        error={errors.username}
+        hint="Shown on the ladder"
+        autoComplete="username"
+        maxLength={30}
+        autoFocus
+      />
+      <AuthField
+        id="signup-email"
+        label="Email"
+        type="email"
+        value={values.email}
+        onChange={set('email')}
+        error={errors.email}
+        autoComplete="email"
+      />
+      <div className="auth-row">
+        <AuthField
+          id="signup-password"
+          label="Password"
+          type="password"
+          revealable
+          value={values.password}
+          onChange={set('password')}
+          error={errors.password}
+          hint="8+ characters"
+          autoComplete="new-password"
+          maxLength={128}
+        />
+        <AuthField
+          id="signup-confirm"
+          label="Confirm"
+          type="password"
+          revealable
+          value={values.confirm}
+          onChange={set('confirm')}
+          error={errors.confirm}
+          autoComplete="new-password"
+          maxLength={128}
+        />
+      </div>
+      {formError && (
+        <p className="auth-form-error" role="alert">
+          {formError}
+        </p>
+      )}
+      <Button type="submit" variant="primary" size="lg" block loading={isSubmitting}>
+        {isSubmitting ? 'Creating account' : 'Create account'}
+      </Button>
       <p className="auth-switch">
-        Already have an account? <a href="/login">Login</a>
+        Have an account?{' '}
+        <button type="button" className="link-button" onClick={onSwitch}>
+          Log in
+        </button>
       </p>
-    </div>
+    </form>
   );
 };
 

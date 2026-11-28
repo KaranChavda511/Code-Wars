@@ -1,0 +1,7 @@
+{
+  "name": "buffer-equal-constant-time",
+  "version": "1.0.1",
+  "description": "Local shim: upstream 1.0.1 crashes on Node 25+ (buffer.SlowBuffer was removed). Same API, no SlowBuffer.",
+  "main": "index.js",
+  "license": "BSD-3-Clause"
+}

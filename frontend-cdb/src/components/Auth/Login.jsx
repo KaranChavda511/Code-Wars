@@ -1,61 +1,92 @@
-import React,{ useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import { toast } from 'sonner';
 import { useAuth } from '../../contexts/AuthContext.jsx';
-import { toast } from 'react-hot-toast';
 import API from '../../services/api.js';
+import { getErrorMessage } from '../../services/errors.js';
+import useDocumentTitle from '../../hooks/useDocumentTitle.js';
+import { fieldErrorsFrom, validateLogin } from '../../utils/formErrors.js';
+import Button from '../ui/button.jsx';
+import AuthField from './AuthField.jsx';
 
-const Login = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+/**
+ * The login form (inside AuthModal). Signing in updates the session; AuthModal then continues
+ * to the intended page or back to the page underneath.
+ * @param {{ onSwitch: () => void, from?: string | null }} props
+ */
+const Login = ({ onSwitch, from = null }) => {
+  useDocumentTitle('Log in - CDB');
   const { login } = useAuth();
-  const navigate = useNavigate();
+  const [values, setValues] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const set = (key) => (e) => {
+    setValues((v) => ({ ...v, [key]: e.target.value }));
+    if (errors[key]) setErrors((x) => ({ ...x, [key]: undefined }));
+    setFormError('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsLoading(true);
+    const found = validateLogin(values);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setIsSubmitting(true);
     try {
-      const { data } = await API.post('/users/login', { email, password });
+      const { data } = await API.post('/users/login', { email: values.email.trim(), password: values.password });
       login(data.token, data.user);
-      toast.success('Logged in successfully');
-      navigate('/');
+      toast.success(`Welcome back, ${data.user?.username ?? 'coder'}`);
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Login failed');
-    } finally {
-      setIsLoading(false);
+      const fields = fieldErrorsFrom(error);
+      setErrors(fields);
+      if (!Object.keys(fields).length) setFormError(getErrorMessage(error, 'Check your email and password.'));
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-container">
-      <h2>Login to CDB</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Email</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label>Password</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
-        <button type="submit" disabled={isLoading}>
-          {isLoading ? 'Logging in...' : 'Login'}
-        </button>
-      </form>
+    <form className="auth-form" onSubmit={handleSubmit} noValidate>
+      <header className="auth-head">
+        <DialogPrimitive.Title className="auth-title">Log in</DialogPrimitive.Title>
+        <p className="auth-sub">{from ? 'Log in to continue.' : 'Welcome back.'}</p>
+      </header>
+      <AuthField
+        id="login-email"
+        label="Email"
+        type="email"
+        value={values.email}
+        onChange={set('email')}
+        error={errors.email}
+        autoComplete="email"
+        autoFocus
+      />
+      <AuthField
+        id="login-password"
+        label="Password"
+        type="password"
+        revealable
+        value={values.password}
+        onChange={set('password')}
+        error={errors.password}
+        autoComplete="current-password"
+      />
+      {formError && (
+        <p className="auth-form-error" role="alert">
+          {formError}
+        </p>
+      )}
+      <Button type="submit" variant="primary" size="lg" block loading={isSubmitting}>
+        {isSubmitting ? 'Logging in' : 'Log in'}
+      </Button>
       <p className="auth-switch">
-        Don't have an account? <a href="/signup">Sign up</a>
+        New here?{' '}
+        <button type="button" className="link-button" onClick={onSwitch}>
+          Create an account
+        </button>
       </p>
-    </div>
+    </form>
   );
 };
 

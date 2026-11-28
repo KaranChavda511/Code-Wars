@@ -1,294 +1,140 @@
-// import React,{ useState, useEffect } from 'react';
-// import { useNavigate } from 'react-router-dom';
-// import  useSocket  from '../../hooks/useSocket.js';
-// import { toast } from 'react-hot-toast';
-// import API from '../../services/api.js';
-// import './Lobby.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext.jsx';
+import { useChallenges } from '../../contexts/ChallengeContext.jsx';
+import { useMyRoomsQuery, useOpenRoomsQuery, useRecentRoomsQuery } from '../../hooks/queries.js';
+import useLeaveGuard from '../../hooks/useLeaveGuard.js';
+import { usePaletteActions } from '../CommandPalette/PaletteContext.jsx';
+import { useNavigationGuard } from '../Shared/NavigationGuard.jsx';
+import CreateRoomPanel from './CreateRoomPanel.jsx';
+import { FinishedRoomsPanel, OpenRoomsPanel, ResumeBanner } from './LobbyRooms.jsx';
+import { clearIntentSearch, parseLobbyIntent, sortOpenRooms } from './lobbyFlow.js';
+import useRoomFlows from './useRoomFlows.jsx';
+import './Multiplayer.css';
 
-// const Lobby = () => {
-//   const [rooms, setRooms] = useState([]);
-//   const [newRoomName, setNewRoomName] = useState('');
-//   const [isCreating, setIsCreating] = useState(false);
-//   const { socket } = useSocket();
-//   const navigate = useNavigate();
+const EMPTY_FORM = { name: '', picked: /** @type {string[]} */ ([]), query: '' };
+/** The lobby polls open rooms while it is visible (the server pushes no room-list events). */
+const LOBBY_POLL_MS = 10_000;
 
-//   useEffect(() => {
-//     const fetchRooms = async () => {
-//       try {
-//         const { data } = await API.get('/multiplayer/rooms');
-//         setRooms(data);
-//       } catch (error) {
-//         toast.error('Failed to load rooms');
-//       }
-//     };
-
-//     fetchRooms();
-
-//     if (socket) {
-//       socket.on('roomCreated', (room) => {
-//         setRooms(prev => [...prev, room]);
-//       });
-
-//       socket.on('roomJoined', (roomId) => {
-//         navigate(`/multiplayer/${roomId}`);
-//       });
-
-//       socket.on('roomListUpdate', (updatedRooms) => {
-//         setRooms(updatedRooms);
-//       });
-//     }
-
-//     return () => {
-//       if (socket) {
-//         socket.off('roomCreated');
-//         socket.off('roomJoined');
-//         socket.off('roomListUpdate');
-//       }
-//     };
-//   }, [socket, navigate]);
-
-//   const handleCreateRoom = async () => {
-//     if (!newRoomName.trim()) {
-//       toast.error('Room name cannot be empty');
-//       return;
-//     }
-
-//     setIsCreating(true);
-//     try {
-//       const { data } = await API.post('/multiplayer/room', {
-//         roomName: newRoomName,
-//         challenges: [], // In real app, you'd select challenges
-//       });
-//       socket.emit('joinRoom', data.roomId);
-//       setNewRoomName('');
-//     } catch (error) {
-//       toast.error('Failed to create room');
-//     } finally {
-//       setIsCreating(false);
-//     }
-//   };
-
-//   const handleJoinRoom = (roomId) => {
-//     socket.emit('joinRoom', roomId);
-//   };
-
-//   return (
-//     <div className="multiplayer-lobby">
-//       <h2>Multiplayer Lobby</h2>
-
-//       <div className="create-room">
-//         <input
-//           value={newRoomName}
-//           onChange={(e) => setNewRoomName(e.target.value)}
-//           placeholder="Enter room name"
-//         />
-//         <button 
-//           onClick={handleCreateRoom} 
-//           disabled={isCreating}
-//           className="create-btn"
-//         >
-//           {isCreating ? 'Creating...' : 'Create Room'}
-//         </button>
-//       </div>
-
-//       <div className="room-list">
-//         <h3>Available Rooms</h3>
-//         {rooms.length === 0 ? (
-//           <p>No rooms available. Create one!</p>
-//         ) : (
-//           <ul>
-//             {rooms.map(room => (
-//               <li key={room._id} className="room-item">
-//                 <div className="room-info">
-//                   <span className="room-name">{room.roomName}</span>
-//                   <span className="room-players">
-//                     {room.players.length}/5 players
-//                   </span>
-//                 </div>
-//                 <button 
-//                   onClick={() => handleJoinRoom(room._id)}
-//                   disabled={room.players.length >= 5}
-//                   className="join-btn"
-//                 >
-//                   {room.players.length >= 5 ? 'Full' : 'Join'}
-//                 </button>
-//               </li>
-//             ))}
-//           </ul>
-//         )}
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default Lobby;
-
-
-
-
-
-
-
-// yaha se new css vala code hai.
-
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import useSocket from '../../hooks/useSocket.js';
-import { toast } from 'react-hot-toast';
-import API from '../../services/api.js';
-import './Lobby.css'
-
+/**
+ * /multiplayer: open rooms, recently finished battles, the create-room form and Quick match.
+ * URL intents run once per history entry: ?room=<id> joins it, ?intent=quick-match matches,
+ * ?intent=create focuses the form. Joining, creating or matching while you are in another room
+ * asks first (useRoomFlows).
+ */
 const Lobby = () => {
-  const [rooms, setRooms] = useState([]);
-  const [newRoomName, setNewRoomName] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
-  const { socket } = useSocket();
+  const { user } = useAuth();
+  const userId = user ? String(user.id ?? user._id ?? '') : null;
+  const me = user?.username ?? '';
   const navigate = useNavigate();
+  const location = useLocation();
+  const { allowNextNavigation } = useNavigationGuard();
+  const { challenges, isLoading: challengesLoading } = useChallenges();
+  const byId = useMemo(() => new Map(challenges.map((c) => [String(c._id), c])), [challenges]);
 
+  const openRooms = useOpenRoomsQuery(true, { refetchInterval: LOBBY_POLL_MS });
+  const sortedRooms = useMemo(() => sortOpenRooms(openRooms.data), [openRooms.data]);
+  const rooms = useMemo(() => ({ ...openRooms, data: openRooms.data ? sortedRooms : undefined }), [openRooms, sortedRooms]);
+  const recent = useRecentRoomsQuery(12);
+  const mine = useMyRoomsQuery(userId, { staleTime: 5_000 });
+  const current = mine.data?.[0] ?? null;
+
+  const flows = useRoomFlows();
+  const [form, setForm] = useState(EMPTY_FORM);
+  const nameRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const onFormChange = useCallback((patch) => setForm((f) => ({ ...f, ...patch })), []);
+
+  // A half-filled form asks before the page is left (flows that open a room skip it).
+  const dirty = Boolean(form.name.trim() || form.picked.length);
+  useLeaveGuard(dirty && !flows.busy, {
+    title: 'Discard your changes?',
+    description: 'Your room name and picks are lost.',
+    confirmLabel: 'Discard',
+    cancelLabel: 'Keep editing',
+    tone: 'danger',
+  });
+
+  const join = useCallback((room, options) => flows.join({ roomId: room.roomId, roomName: room.roomName }, options), [flows]);
+  const quickMatch = useCallback(() => flows.quickMatch(), [flows]);
+  const create = useCallback(() => {
+    flows.create({ roomName: form.name.trim(), challenges: form.picked });
+  }, [flows, form.name, form.picked]);
+
+  const focusForm = useCallback(() => {
+    const el = nameRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: 'nearest' });
+    el.focus({ preventScroll: true });
+  }, []);
+
+  // URL intents: once per history entry, and only once you are known.
+  const intent = useMemo(() => parseLobbyIntent(location.search), [location.search]);
+  const handledKey = useRef(/** @type {string | null} */ (null));
+  const latest = useRef({ flows, rooms: openRooms.data, location });
   useEffect(() => {
-    // const fetchRooms = async () => {
-    //   try {
-    //     const { data } = await API.get('/multiplayer/rooms');
-    //     // const { data } = await API.get('/multiplayer/room');
-    //     setRooms(data);
-    //   } catch (error) {
-    //     toast.error('Failed to load rooms');
-    //   }
-    // };
-
-    const fetchRooms = async () => {
-      try {
-        const { data } = await API.get('/multiplayer/rooms');
-        if (data.rooms) {
-          setRooms(data.rooms);
-        } else {
-          setRooms([]); // fallback
-        }
-      } catch (error) {
-        console.error("Error fetching rooms:", error);
-        setRooms([]); // fallback on failure
-      }
+    latest.current = { flows, rooms: openRooms.data, location };
+  });
+  useEffect(() => {
+    if (!intent || !userId || handledKey.current === location.key) return;
+    handledKey.current = location.key;
+    const clear = () => {
+      const loc = latest.current.location;
+      navigate({ pathname: loc.pathname, search: clearIntentSearch(loc.search) }, { replace: true, preventScrollReset: true });
     };
-
-    fetchRooms();
-
-    if (socket) {
-      socket.on('roomCreated', (room) => {
-        setRooms(prev => [...prev, room]);
-      });
-
-      socket.on('roomJoined', (roomId) => {
-        navigate(`/multiplayer/${roomId}`);
-      });
-
-      socket.on('roomListUpdate', (updatedRooms) => {
-        setRooms(updatedRooms);
-      });
-    }
-
-    return () => {
-      if (socket) {
-        socket.off('roomCreated');
-        socket.off('roomJoined');
-        socket.off('roomListUpdate');
-      }
-    };
-  }, [socket, navigate]);
-
-  const handleCreateRoom = async () => {
-    if (!newRoomName.trim()) {
-      toast.error('Room name cannot be empty');
+    if (intent.type === 'create') {
+      clear();
+      window.requestAnimationFrame(focusForm);
       return;
     }
+    const run =
+      intent.type === 'quick-match'
+        ? latest.current.flows.quickMatch({ replace: true })
+        : latest.current.flows.join(
+            { roomId: intent.roomId, roomName: latest.current.rooms?.find((r) => r.roomId === intent.roomId)?.roomName ?? null },
+            { replace: true }
+          );
+    run.then((opened) => {
+      if (!opened) clear();
+    });
+  }, [intent, userId, location.key, navigate, focusForm]);
 
-    setIsCreating(true);
-    try {
-      // const { data } = await API.post('/multiplayer/room', {
-        const { data } = await API.post('/multiplayer/rooms', {
-        roomName: newRoomName,
-        // challenges: [], // yaha par empty challenges bhej rahe hai isliye problem aa rhai hai
-        challenges: [
-          {
-            title: "Dummy Challenge",
-            description: "Solve this test challenge!",
-            input: "2 3",
-            output: "5"
-          }
-        ], // now yaha par ham ek dummy challenge bhej ke chake karte hai ki kaam ho raha hai ki nahi
-      });
-      socket.emit('joinRoom', data.roomId);
-      setNewRoomName('');
-    } catch (error) {
-      toast.error('Failed to create room');
-    } finally {
-      setIsCreating(false);
-    }
-  };
-
-  const handleJoinRoom = (roomId) => {
-    socket.emit('joinRoom', roomId);
-  };
+  usePaletteActions(
+    [
+      { id: 'lobby-create', label: 'Name a new room', sub: 'Focus the create form', icon: 'plus', keywords: 'create room host new', run: focusForm },
+      ...(current ? [{ id: 'lobby-resume', label: `Resume ${current.roomName}`, sub: current.status === 'active' ? 'Live now' : 'Waiting', icon: 'swords', keywords: 'resume back game room', run: () => { allowNextNavigation(); navigate(`/multiplayer/${current.roomId}`); } }] : []),
+    ],
+    { context: 'Lobby' }
+  );
 
   return (
-    <div className="multiplayer-lobby">
-      <h2>Multiplayer Lobby 🎮</h2>
-
-      <div className="create-room">
-        <input
-          value={newRoomName}
-          onChange={(e) => setNewRoomName(e.target.value)}
-          placeholder="Enter room name"
+    <div className="mp-lobby">
+      {current && (
+        <ResumeBanner
+          room={current}
+          onResume={() => {
+            allowNextNavigation();
+            navigate(`/multiplayer/${current.roomId}`);
+          }}
         />
-        <button
-          onClick={handleCreateRoom}
-          disabled={isCreating}
-          className="create-btn"
-        >
-          {isCreating ? 'Creating...' : 'Create Room'}
-        </button>
+      )}
+      <div className="mp-col">
+        <OpenRoomsPanel rooms={rooms} byId={byId} me={me} userId={userId} busy={flows.busy} onJoin={join} onQuickMatch={quickMatch} />
+        <FinishedRoomsPanel recent={recent} me={me} />
       </div>
-
-      <div className="room-list">
-        <h3>Available Rooms</h3>
-        {rooms.length === 0 ? (
-          <p>No rooms available. Create one! 🧪</p>
-        ) : (
-          <ul>
-            {rooms.map(room => (
-              <li key={room._id} className="room-item">
-                <div className="room-info">
-                  <span className="room-name">{room.roomName}</span>
-                  <span className="room-players">
-                    {room.players.length}/5 players
-                    {room.players.length >= 5 && (
-                      <span className="room-full-badge">Full</span>
-                    )}
-                  </span>
-                  <div className="player-avatars">
-                    {room.players.map((p, i) => (
-                      <div key={i} className="player-avatar">
-                        {p.username?.charAt(0).toUpperCase() || '?'}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleJoinRoom(room._id)}
-                  disabled={room.players.length >= 5}
-                  className="join-btn"
-                >
-                  {room.players.length >= 5 ? 'Full' : 'Join'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <CreateRoomPanel
+        form={form}
+        onChange={onFormChange}
+        challenges={challenges}
+        loading={challengesLoading && challenges.length === 0}
+        busy={flows.busy}
+        apiErrors={flows.fieldErrors}
+        onClearApiError={flows.clearFieldError}
+        onCreate={create}
+        nameRef={nameRef}
+      />
+      {flows.dialog}
     </div>
   );
 };
 
 export default Lobby;
-
-
-

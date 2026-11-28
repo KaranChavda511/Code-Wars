@@ -1,0 +1,1836 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CDB Arena</title>
+<meta name="description" content="Design direction B for CDB, Code Debugging Battle: a competitive game-HUD experience built on real exported data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&display=swap">
+<script>
+/* Single source of truth for colour. CSS variables, the contrast table and the chart themes all read from here. */
+window.ARENA_PALETTE = {
+  dark: {
+    bg:'#0D0E10', s1:'#15171A', s2:'#1C1F23', s3:'#262A31', line:'#2C3037', line2:'#3B4049',
+    tx:'#F1F2EE', tx2:'#B6BBC2', tx3:'#9097A0',
+    lime:'#B8F04A', 'lime-hover':'#C8F76A', 'lime-edge':'#7FA829', 'on-lime':'#0D0E10', 'lime-tx':'#B8F04A', 'lime-soft':'#1E2913',
+    violet:'#A08BFF', 'violet-hover':'#B2A1FF', 'violet-edge':'#6B55D4', 'on-violet':'#0D0E10', 'violet-tx':'#B9A9FF', 'violet-soft':'#221E38',
+    'teal-tx':'#5ED3C5', 'teal-soft':'#11282A', 'amber-tx':'#F2B84B', 'amber-soft':'#2B2313',
+    red:'#FF7A6B', 'red-hover':'#FF8E81', 'red-edge':'#B9473B', 'on-red':'#0D0E10', 'red-tx':'#FF8676', 'red-soft':'#2E1715',
+    inv:'#F1F2EE', 'on-inv':'#0D0E10',
+    'code-kw':'#C3B4FF', 'code-str':'#F2C46B', 'code-num':'#6FD8C9', 'code-com':'#9097A0', 'code-fn':'#F1F2EE'
+  },
+  light: {
+    bg:'#EDEDE8', s1:'#FFFFFF', s2:'#F6F6F2', s3:'#E7E7E1', line:'#D9D9D1', line2:'#C2C3BA',
+    tx:'#121316', tx2:'#484D55', tx3:'#5E636B',
+    lime:'#B8F04A', 'lime-hover':'#C4F562', 'lime-edge':'#7FA829', 'on-lime':'#0D0E10', 'lime-tx':'#3D7000', 'lime-soft':'#E8F6CF',
+    violet:'#5B3FD6', 'violet-hover':'#4D33C2', 'violet-edge':'#3F28A8', 'on-violet':'#FFFFFF', 'violet-tx':'#5236C8', 'violet-soft':'#ECE8FF',
+    'teal-tx':'#0B6B61', 'teal-soft':'#DCF2EE', 'amber-tx':'#845500', 'amber-soft':'#FAEFD7',
+    red:'#B42D1B', 'red-hover':'#A02616', 'red-edge':'#7E1D10', 'on-red':'#FFFFFF', 'red-tx':'#B42D1B', 'red-soft':'#FCE7E3',
+    inv:'#121316', 'on-inv':'#FFFFFF',
+    'code-kw':'#5B3FD6', 'code-str':'#845500', 'code-num':'#0B6B61', 'code-com':'#5E636B', 'code-fn':'#121316'
+  }
+};
+window.ARENA_FX = {
+  dark:  { hl:'rgba(255,255,255,.055)', 'btn-hl':'rgba(255,255,255,.07)', lip:'#050607', drop:'rgba(0,0,0,.6)', backdrop:'rgba(5,6,8,.64)', dot:'rgba(255,255,255,.05)', well:'rgba(0,0,0,.3)' },
+  light: { hl:'rgba(255,255,255,.95)', 'btn-hl':'rgba(255,255,255,.9)', lip:'#C9CAC1', drop:'rgba(20,22,26,.18)', backdrop:'rgba(18,19,22,.36)', dot:'rgba(0,0,0,.075)', well:'rgba(18,19,22,.06)' }
+};
+window.ARENA_CHART = {
+  dark:  { lime:'#B8F04A', violet:'#A08BFF', teal:'#5ED3C5', amber:'#F2B84B', red:'#FF8676', neutral:'#646B76', band:'rgba(255,255,255,.03)', heat0:'#1C1F23', cal:['#33461A','#5C8424','#8DBE33','#B8F04A'] },
+  light: { lime:'#4E8A00', violet:'#5B3FD6', teal:'#0B8577', amber:'#B07A00', red:'#C2412D', neutral:'#8F9189', band:'rgba(0,0,0,.03)', heat0:'#F1EFFA', cal:['#D5ECAA','#A6D45C','#6FA81C','#3D7000'] }
+};
+(function () {
+  var css = '';
+  ['dark', 'light'].forEach(function (k) {
+    var p = window.ARENA_PALETTE[k], f = window.ARENA_FX[k], s = '';
+    Object.keys(p).forEach(function (t) { s += '--' + t + ':' + p[t] + ';'; });
+    Object.keys(f).forEach(function (t) { s += '--' + t + ':' + f[t] + ';'; });
+    css += '[data-theme="' + k + '"]{' + s + 'color-scheme:' + k + ';}';
+  });
+  var st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+  var t = 'dark';
+  try { var saved = localStorage.getItem('cdb-arena-theme'); if (saved === 'light' || saved === 'dark') t = saved; } catch (e) {}
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style>
+:root{--f-display:"Unbounded","Geist",system-ui,sans-serif;--f-ui:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"Geist Mono",ui-monospace,"Cascadia Code",Consolas,monospace;--ease:cubic-bezier(.2,.8,.2,1);--r-sm:10px;--r-md:12px;--r-lg:14px;--r-xl:18px}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 15px/1.55 var(--f-ui);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,p,dl,dd,figure,ol,ul{margin:0}
+ol,ul{padding:0;list-style:none}
+button,input{font:inherit;color:inherit}
+code{font-family:var(--f-mono)}
+svg{display:block;flex:none}
+a{color:inherit}
+b,strong{font-weight:600}
+.num{font-family:var(--f-display);font-variant-numeric:tabular-nums}
+.muted{color:var(--tx2)}.subtle{color:var(--tx3)}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:2px solid var(--violet-tx);outline-offset:2px}
+.kicker{font:600 11.5px/1 var(--f-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);display:inline-flex;align-items:center;gap:8px}
+
+/* ---------- document chrome ---------- */
+.topnav{position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--line)}
+.topnav-in{max-width:1480px;margin:0 auto;padding:0 48px;height:64px;display:flex;align-items:center;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;font:700 15px/1 var(--f-display);letter-spacing:.01em;white-space:nowrap}
+.brand .logo-mark{width:30px;height:30px;border-radius:9px}
+.brand .logo-mark .i{width:17px;height:17px}
+.topnav nav{display:flex;gap:2px;flex-wrap:wrap}
+.topnav nav a{color:var(--tx2);text-decoration:none;font:500 14px/1 var(--f-ui);padding:9px 11px;border-radius:10px;transition:background-color .15s,color .15s}
+.topnav nav a:hover{color:var(--tx);background:var(--s2)}
+.topnav .seg{margin-left:auto}
+.doc{max-width:1480px;margin:0 auto;padding:0 48px 120px}
+.intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:56px;padding:64px 0 56px;border-bottom:1px solid var(--line)}
+.intro h1{font:800 84px/.92 var(--f-display);letter-spacing:-.045em;margin:20px 0 28px}
+.intro h1 .dot{color:var(--lime-tx)}
+.lede{font-size:18px;line-height:1.65;color:var(--tx2);max-width:64ch}
+.lede strong{color:var(--tx)}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.verdicts{display:grid;gap:14px;align-content:start}
+.vbox{padding:20px 22px;border-radius:var(--r-xl);background:var(--s1);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl)}
+.vbox h3{display:flex;align-items:center;gap:10px;font:700 12.5px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px}
+.vbox h3 i{width:10px;height:10px;border-radius:3px;background:var(--lime)}
+.vbox.watch h3 i{background:var(--amber-tx)}
+.vbox li{position:relative;padding-left:18px;color:var(--tx2);font-size:14.5px;line-height:1.5}
+.vbox li+li{margin-top:9px}
+.vbox li::before{content:"";position:absolute;left:0;top:.68em;width:8px;height:2px;border-radius:2px;background:var(--tx3)}
+.vbox li b{color:var(--tx)}
+.sec{padding-top:84px}
+.sec-h{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,54ch);align-items:end;gap:18px;margin-bottom:32px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.sec-h .idx{font:600 14px/1 var(--f-mono);color:var(--tx3);padding-bottom:7px}
+.sec-h h2{font:700 42px/1.05 var(--f-display);letter-spacing:-.035em}
+.sec-h p{color:var(--tx2);font-size:14.5px}
+.sub-h{font:700 19px/1.2 var(--f-display);letter-spacing:-.015em;margin:56px 0 16px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.sub-h small{font:500 13.5px/1.4 var(--f-ui);color:var(--tx3);letter-spacing:0}
+.note{display:inline-flex;align-items:center;gap:6px;font:500 12.5px/1.3 var(--f-ui);padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--tx2);background:var(--s1)}
+.note b{color:var(--tx)}
+.note.prop{border-style:dashed;border-color:var(--tx3)}
+.note.real{border-color:var(--line2)}
+.note .i{width:14px;height:14px}
+
+/* ---------- palette + contrast ---------- */
+.pal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.pal{padding:20px;border-radius:20px;background:var(--bg);border:1px solid var(--line2);color:var(--tx);min-width:0}
+.pal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pal-head h3{font:700 17px/1 var(--f-display);display:flex;align-items:center;gap:10px}
+.pal-group{margin-top:18px}
+.pal-group h4{font:600 11px/1 var(--f-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);margin-bottom:8px}
+.sw-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sw{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 8px 6px 6px;border-radius:12px;background:var(--s1);border:1px solid var(--line);min-width:0}
+.sw-chip{width:38px;height:38px;border-radius:9px;border:1px solid var(--line2);display:grid;place-items:center;font:700 13px/1 var(--f-ui)}
+.sw-name{font:600 13px/1.2 var(--f-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw-meta{font:500 11.5px/1.35 var(--f-mono);color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ratio{font:600 11.5px/1 var(--f-mono);padding:5px 7px;border-radius:7px;white-space:nowrap}
+.ratio.pass{background:var(--lime-soft);color:var(--lime-tx)}
+.ratio.fail{background:var(--red-soft);color:var(--red-tx)}
+.ratio.na{background:var(--s2);color:var(--tx3)}
+.cmx{width:100%;border-collapse:separate;border-spacing:4px;margin:-4px;font:600 12px/1 var(--f-mono)}
+.cmx th{font:600 10.5px/1 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);text-align:left;padding:6px 4px;white-space:nowrap}
+.cmx td{padding:9px 6px;border-radius:8px;text-align:center;white-space:nowrap}
+.cmx td.k{background:transparent;text-align:left;font:600 12px/1 var(--f-mono);color:var(--tx2);padding-left:2px}
+.cmx td small{font:600 10px/1 var(--f-ui);letter-spacing:.06em;margin-left:5px}
+.pair-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;font:600 12.5px/1.2 var(--f-ui);border:1px solid var(--line)}
+.pair span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pair .pr{font:600 11.5px/1 var(--f-mono);white-space:nowrap}
+
+/* ---------- type, tokens ---------- */
+.type-list{border-radius:var(--r-xl);border:1px solid var(--line);background:var(--s1);box-shadow:inset 0 1px 0 var(--hl)}
+.type-row{display:grid;grid-template-columns:130px minmax(0,1fr) 300px;gap:24px;align-items:center;padding:18px 22px;border-top:1px solid var(--line)}
+.type-row:first-child{border-top:0}
+.type-row .k{font:600 12px/1.3 var(--f-mono);color:var(--tx3)}
+.type-row .spec{font:500 12.5px/1.45 var(--f-mono);color:var(--tx2);text-align:right}
+.type-row .sample{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tok-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.tok{padding:20px;border-radius:var(--r-xl);background:var(--s1);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl);display:flex;flex-direction:column;gap:16px;min-width:0}
+.tok h3{font:700 15px/1 var(--f-display)}
+.tok p{font-size:13px;color:var(--tx3);line-height:1.5}
+.rad-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.rad{display:grid;gap:8px;justify-items:center;font:500 11px/1.25 var(--f-mono);color:var(--tx2);text-align:center}
+.rad i{display:block;width:54px;height:54px;background:var(--s3);border:1px solid var(--line2)}
+.sp-list{display:grid;gap:7px}
+.sp{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;font:500 11.5px/1 var(--f-mono);color:var(--tx2)}
+.sp i{display:block;height:10px;border-radius:3px;background:var(--violet)}
+.elev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.elev div{height:88px;border-radius:14px;padding:12px;font:500 12px/1.4 var(--f-ui);color:var(--tx2);display:flex;flex-direction:column;justify-content:flex-end}
+.elev b{font:600 13px/1.2 var(--f-ui);color:var(--tx)}
+.e0{background:var(--bg);border:1px solid var(--line)}
+.e1{background:var(--s1);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl)}
+.e2{background:var(--s2);border:1px solid var(--line2);box-shadow:inset 0 1px 0 var(--hl),0 16px 30px -16px var(--drop)}
+.e3{background:var(--s2);border:1px solid var(--line2);box-shadow:inset 0 1px 0 var(--btn-hl),0 3px 0 var(--lip)}
+
+/* ---------- component sheet ---------- */
+.comp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.comp{padding:22px;border-radius:var(--r-xl);background:var(--s1);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl);display:flex;flex-direction:column;gap:18px;min-width:0}
+.comp.wide{grid-column:1/-1}
+.comp-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.comp-h h3{font:700 15px/1.2 var(--f-display);white-space:nowrap}
+.comp-h small{font:500 13px/1.4 var(--f-ui);color:var(--tx3);text-align:right}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.state-grid{display:grid;grid-template-columns:92px repeat(6,minmax(0,1fr));gap:12px;align-items:center}
+.state-grid .lbl{font:600 11px/1.2 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3)}
+.state-grid .btn{width:100%;padding:0 10px}
+.cap-lbl{font:600 11px/1.2 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);display:block;margin-bottom:10px}
+.card-specs{display:flex;gap:16px;flex-wrap:wrap}
+.card-specs figure{display:grid;gap:10px}
+.card-specs figcaption{font:600 11px/1.2 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3)}
+.cd-demo{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.cd-ctl{display:grid;gap:10px}
+.tier-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tier-tile{display:grid;gap:8px;justify-items:start;padding:12px;border-radius:12px;background:var(--s2);border:1px solid var(--line)}
+.tier-tile svg{color:var(--violet-tx)}
+.tier-tile b{font:700 13px/1 var(--f-display)}
+.tier-tile span{font:500 12px/1 var(--f-ui);color:var(--tx3)}
+.chart-prev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 270px;gap:18px}
+.chart-box{height:250px;border-radius:14px;background:var(--bg);border:1px solid var(--line);padding:6px}
+.series-list{display:grid;gap:8px;margin-bottom:14px}
+.series-list li{display:flex;align-items:center;gap:10px;font:500 13px/1.25 var(--f-ui);color:var(--tx2)}
+.series-list li b{color:var(--tx);font-weight:600}
+.series-list i{width:26px;height:10px;border-radius:3px;flex:none}
+
+/* ---------- buttons ---------- */
+.btn{--h:44px;--hl-c:var(--btn-hl);--lip-c:var(--lip);position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--h);padding:0 18px;border-radius:var(--r-md);border:1px solid var(--line2);background:var(--s2);color:var(--tx);font:600 15px/1 var(--f-ui);letter-spacing:-.005em;white-space:nowrap;cursor:pointer;user-select:none;text-decoration:none;box-shadow:inset 0 1px 0 var(--hl-c),0 2px 0 var(--lip-c);transition:transform .09s var(--ease),box-shadow .09s var(--ease),background-color .15s,border-color .15s,color .15s}
+.btn .i{width:18px;height:18px}
+.btn:hover,.btn.is-hover{background:var(--s3)}
+.btn:focus-visible,.btn.is-focus{outline:2px solid var(--violet-tx);outline-offset:2px}
+.btn:active,.btn.is-active{transform:translateY(2px);box-shadow:inset 0 1px 0 var(--hl-c),0 0 0 var(--lip-c)}
+.btn-primary{--hl-c:rgba(255,255,255,.5);--lip-c:var(--lime-edge);background:var(--lime);border-color:var(--lime-edge);color:var(--on-lime)}
+.btn-primary:hover,.btn-primary.is-hover{background:var(--lime-hover)}
+.btn-violet{--hl-c:rgba(255,255,255,.28);--lip-c:var(--violet-edge);background:var(--violet);border-color:var(--violet-edge);color:var(--on-violet)}
+.btn-violet:hover,.btn-violet.is-hover{background:var(--violet-hover)}
+.btn-tonal{--lip-c:var(--violet-edge);background:var(--violet-soft);border-color:transparent;color:var(--violet-tx)}
+.btn-tonal:hover,.btn-tonal.is-hover{background:var(--violet);color:var(--on-violet)}
+.btn-danger{--hl-c:rgba(255,255,255,.25);--lip-c:var(--red-edge);background:var(--red);border-color:var(--red-edge);color:var(--on-red)}
+.btn-danger:hover,.btn-danger.is-hover{background:var(--red-hover)}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--tx2);box-shadow:none}
+.btn-ghost:hover,.btn-ghost.is-hover{background:var(--s2);color:var(--tx)}
+.btn-ghost:active,.btn-ghost.is-active{transform:translateY(1px);box-shadow:none}
+.btn-lg{--h:52px;padding:0 22px;font-size:16px;border-radius:var(--r-lg)}
+.btn-lg .i{width:20px;height:20px}
+.btn-md{--h:40px;padding:0 14px;font-size:14.5px;border-radius:11px}
+.btn-sm{--h:36px;padding:0 12px;font-size:14px;border-radius:var(--r-sm)}
+.btn-icon{width:var(--h);padding:0}
+.btn-block{width:100%}
+.btn:disabled,.btn.is-disabled{cursor:not-allowed;background:transparent;border:1px dashed var(--line2);color:var(--tx3);box-shadow:none;transform:none}
+.btn[aria-busy="true"]{cursor:progress;pointer-events:none}
+.btn.is-success{animation:pop .42s var(--ease)}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite;flex:none}
+.tip-wrap{display:inline-flex}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.94)}55%{transform:scale(1.04)}100%{transform:scale(1)}}
+
+/* ---------- segmented + tabs ---------- */
+.seg{display:inline-flex;align-items:center;padding:4px;gap:4px;background:var(--s2);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:inset 0 1px 2px var(--well)}
+.seg button{height:40px;padding:0 15px;border-radius:10px;border:0;background:transparent;color:var(--tx2);font:600 14.5px/1 var(--f-ui);display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;transition:background-color .15s,color .15s,transform .09s var(--ease)}
+.seg button .i{width:18px;height:18px}
+.seg button:hover{color:var(--tx);background:var(--s3)}
+.seg button:active{transform:translateY(1px)}
+.seg button[aria-selected="true"],.seg button[aria-pressed="true"],.seg button[aria-current="page"]{background:var(--inv);color:var(--on-inv);box-shadow:0 1px 0 var(--lip)}
+.seg .cnt{font:600 11.5px/1 var(--f-mono);padding:4px 6px;border-radius:6px;background:var(--s3);color:var(--tx2)}
+.seg [aria-selected="true"] .cnt,.seg [aria-pressed="true"] .cnt,.seg [aria-current="page"] .cnt{background:var(--on-inv);color:var(--inv)}
+.seg .cnt.live{background:var(--violet);color:var(--on-violet)}
+.seg .acc-n{font:500 12.5px/1 var(--f-ui);color:var(--tx3)}
+.seg [aria-pressed="true"] .acc-n{color:var(--on-inv)}
+.seg-sm button{height:32px;padding:0 11px;font-size:13.5px;border-radius:8px}
+.seg-lg button{height:44px;padding:0 16px;font-size:15px}
+.utabs{display:flex;gap:2px;align-self:stretch}
+.utabs button{position:relative;min-height:40px;padding:0 14px;border:0;background:transparent;color:var(--tx2);font:600 14px/1 var(--f-ui);cursor:pointer;display:inline-flex;align-items:center;gap:8px;border-radius:10px 10px 0 0;transition:color .15s,background-color .15s}
+.utabs button .i{width:17px;height:17px}
+.utabs button:hover{color:var(--tx);background:var(--s2)}
+.utabs button[aria-selected="true"]{color:var(--tx)}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--lime-tx)}
+.utabs .cnt{font:600 11.5px/1 var(--f-mono);padding:4px 6px;border-radius:6px;background:var(--s3);color:var(--tx2)}
+.utabs-demo{border-bottom:1px solid var(--line);display:flex}
+
+/* ---------- inputs ---------- */
+.field{display:grid;gap:7px}
+.field label,.field .flabel{font:600 13px/1.2 var(--f-ui);color:var(--tx2)}
+.input{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:var(--r-md);background:var(--s2);border:1px solid var(--line2);box-shadow:inset 0 1px 2px var(--well);transition:border-color .15s,box-shadow .15s,background-color .15s}
+.input .i{width:18px;height:18px;color:var(--tx3)}
+.input input{all:unset;flex:1;min-width:0;font:400 15px/1.2 var(--f-ui);color:var(--tx)}
+.input input::placeholder{color:var(--tx3);opacity:1}
+.input input::-webkit-search-cancel-button{display:none}
+.input:hover{border-color:var(--tx3)}
+.input:focus-within,.input.is-focus{border-color:var(--violet-tx);box-shadow:0 0 0 3px var(--violet-soft)}
+.input.is-error{border-color:var(--red-tx);box-shadow:0 0 0 3px var(--red-soft)}
+.input.is-disabled{background:transparent;border-style:dashed;box-shadow:none;cursor:not-allowed}
+.input.is-disabled input{color:var(--tx3);cursor:not-allowed}
+.help{font-size:13px;color:var(--tx3);display:flex;align-items:center;gap:6px}
+.help.err{color:var(--red-tx)}
+.help .i{width:14px;height:14px}
+.inputs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+
+/* ---------- chips, badges, status ---------- */
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:8px;font:600 12.5px/1 var(--f-ui);border:1px solid var(--line2);background:var(--s2);color:var(--tx2);white-space:nowrap}
+.chip .i{width:14px;height:14px}
+.chip-ok{background:var(--lime-soft);border-color:transparent;color:var(--lime-tx)}
+.chip-ok-solid{background:var(--lime);border-color:var(--lime-edge);color:var(--on-lime)}
+.chip-bad{background:var(--red-soft);border-color:transparent;color:var(--red-tx)}
+.chip-violet{background:var(--violet-soft);border-color:transparent;color:var(--violet-tx)}
+.chip-amber{background:var(--amber-soft);border-color:transparent;color:var(--amber-tx)}
+.chip-d{background:transparent}
+.chip-d[data-d="Easy"],.pips[data-d="Easy"]{color:var(--teal-tx)}
+.chip-d[data-d="Medium"],.pips[data-d="Medium"]{color:var(--amber-tx)}
+.chip-d[data-d="Hard"],.pips[data-d="Hard"]{color:var(--red-tx)}
+.pips{display:inline-flex;gap:2px;align-items:center;flex:none}
+.pips i{width:4px;height:11px;border-radius:2px;background:currentColor;opacity:.28}
+.pips[data-d="Easy"] i:nth-child(1),.pips[data-d="Medium"] i:nth-child(-n+2),.pips[data-d="Hard"] i{opacity:1}
+.prop{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:6px;border:1px dashed var(--tx3);color:var(--tx2);font:600 10.5px/1 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:8px;font:600 12.5px/1 var(--f-ui);white-space:nowrap}
+.st .i{width:14px;height:14px}
+.st.solved{background:var(--lime);color:var(--on-lime)}
+.st.failed{background:var(--red-soft);color:var(--red-tx)}
+.st.pending{background:var(--s3);color:var(--tx2)}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:4px;height:4px;border-radius:50%;background:currentColor;animation:blink 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,100%{opacity:.25}40%{opacity:1}}
+.badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.badge{display:flex;flex-direction:column;gap:7px;padding:10px 11px;border-radius:12px;background:var(--s2);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl);min-width:0}
+.badge .b-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--violet-soft);color:var(--violet-tx)}
+.badge .b-ic .i{width:17px;height:17px}
+.badge b{font:600 13px/1.2 var(--f-ui)}
+.badge span{font:500 11.5px/1.3 var(--f-ui);color:var(--tx3)}
+.badge.locked{background:transparent;border-style:dashed;box-shadow:none}
+.badge.locked .b-ic{background:var(--s2);color:var(--tx3)}
+.tier{display:inline-flex;align-items:center;gap:8px;font:600 14px/1 var(--f-ui);color:var(--tx)}
+.tier svg{color:var(--violet-tx)}
+
+/* ---------- avatar, panel, card ---------- */
+.av{--s:36px;width:var(--s);height:var(--s);border-radius:calc(var(--s) * .3);display:grid;place-items:center;flex:none;background:var(--s3);color:var(--tx);border:1px solid var(--line2);font:700 calc(var(--s) * .32)/1 var(--f-display);letter-spacing:.02em}
+.av.me{background:var(--violet);color:var(--on-violet);border-color:var(--violet-edge)}
+.av.empty{background:transparent;border:1px dashed var(--line2);color:var(--tx3)}
+.av.empty .i{width:13px;height:13px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:inset 0 1px 0 var(--hl);min-width:0;min-height:0}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.h-display{font:700 30px/1.08 var(--f-display);letter-spacing:-.025em}
+.h-panel{font:600 17px/1.2 var(--f-display);letter-spacing:-.015em}
+.link{display:inline-flex;align-items:center;gap:4px;font:600 13.5px/1 var(--f-ui);color:var(--tx2);text-decoration:none;padding:8px 10px;border-radius:9px;margin:-8px -10px;cursor:pointer;background:none;border:0}
+.link:hover{color:var(--tx);background:var(--s2)}
+.link .i{width:16px;height:16px}
+.ccard{position:relative;flex:none;width:276px;height:206px;padding:16px 16px 14px;border-radius:16px;background:var(--s1);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl),0 2px 0 var(--lip);display:flex;flex-direction:column;gap:8px;cursor:pointer;scroll-snap-align:start;transition:transform .16s var(--ease),border-color .16s,box-shadow .16s}
+.ccard:hover,.ccard.is-hover{transform:translateY(-3px);border-color:var(--line2);box-shadow:inset 0 1px 0 var(--hl),0 5px 0 var(--lip)}
+.ccard:active{transform:translateY(0);box-shadow:inset 0 1px 0 var(--hl),0 0 0 var(--lip)}
+.ccard-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ccard-top .r{display:flex;align-items:center;gap:6px}
+.ccard .pts{font:700 17px/1 var(--f-display);letter-spacing:-.01em;white-space:nowrap}
+.ccard .pts small{font:600 10.5px/1 var(--f-ui);color:var(--tx3);letter-spacing:.08em;margin-left:4px;text-transform:uppercase}
+.ccard h4{font:600 17px/1.25 var(--f-ui);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ccard .fn{font:500 12.5px/1 var(--f-mono);color:var(--tx3)}
+.ccard .why{font:500 12.5px/1.3 var(--f-ui);color:var(--tx3);display:flex;align-items:center;gap:6px}
+.ccard .why .i{width:14px;height:14px}
+.ccard-stats{margin-top:auto;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding-top:12px;border-top:1px solid var(--line)}
+.acc{display:flex;align-items:center;gap:8px}
+.acc svg{width:32px;height:32px}
+.stat b{display:block;font:700 15px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.stat span{display:block;font:500 11.5px/1.25 var(--f-ui);color:var(--tx3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccard.solved::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--lime-tx)}
+.ring-track{stroke:var(--s3)}
+.ring-val{stroke:var(--tx2)}
+.ccard-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tried-l{font:600 11px/1 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--amber-tx)}
+.ccard.tried::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--amber-tx)}
+.stat .hid-n{display:inline-flex;align-items:center;gap:2px;margin:0 0 0 6px;font:600 11.5px/1 var(--f-mono);color:var(--tx3);vertical-align:2px;white-space:nowrap}
+.hid-n .i{width:11px;height:11px}
+.ccard.compact{width:auto;height:auto;padding:14px 16px 13px;gap:7px}
+.ccard.compact .ccard-top{margin-bottom:2px}
+.cfoot{display:flex;align-items:center;gap:9px;margin-top:4px;padding-top:10px;border-top:1px solid var(--line);font:500 12.5px/1.2 var(--f-ui);color:var(--tx3);white-space:nowrap;overflow:hidden}
+.cfoot svg{width:22px;height:22px;flex:none}
+.cfoot b{color:var(--tx);font:700 13px/1 var(--f-display)}
+.cfoot .sb{margin-left:auto}
+
+/* ---------- toast, dialog, tooltip ---------- */
+.toast{display:flex;align-items:center;gap:12px;min-width:300px;max-width:440px;padding:10px 12px 10px 10px;border-radius:14px;background:var(--s2);border:1px solid var(--line2);color:var(--tx);box-shadow:inset 0 1px 0 var(--hl),0 18px 36px -18px var(--drop);text-align:left}
+.toast .ti{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--lime);color:var(--on-lime)}
+.toast .ti .i{width:18px;height:18px}
+.toast .ti.info{background:var(--violet-soft);color:var(--violet-tx)}
+.toast .ti.err{background:var(--red-soft);color:var(--red-tx)}
+.toast b{display:block;font:600 14.5px/1.25 var(--f-ui)}
+.toast span.ts{display:block;font:500 13px/1.3 var(--f-ui);color:var(--tx2);margin-top:2px}
+.toasts{position:fixed;right:24px;bottom:24px;z-index:100;display:grid;gap:10px;justify-items:end}
+.toasts .toast{animation:toast-in .32s var(--ease)}
+.toasts .toast.out{animation:toast-out .22s ease-in forwards}
+@keyframes toast-in{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes toast-out{to{opacity:0;transform:translateY(8px)}}
+.dlg{border:1px solid var(--line2);background:var(--s1);color:var(--tx);border-radius:20px;padding:0;width:460px;max-width:calc(100vw - 32px);box-shadow:inset 0 1px 0 var(--hl),0 40px 80px -30px var(--drop)}
+.dlg::backdrop{background:rgba(5,6,8,.6);background:var(--backdrop)}
+.dlg[open]{animation:dlg-in .24s var(--ease)}
+@keyframes dlg-in{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.dlg-b{padding:24px 24px 6px;display:grid;gap:12px}
+.dlg-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--amber-soft);color:var(--amber-tx)}
+.dlg h2{font:700 20px/1.2 var(--f-display);letter-spacing:-.015em}
+.dlg p{color:var(--tx2);font-size:14.5px}
+.dlg-f{display:flex;justify-content:flex-end;gap:10px;padding:18px 24px 22px}
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;z-index:30;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,4px);width:max-content;max-width:250px;padding:8px 11px;border-radius:10px;background:var(--inv);color:var(--on-inv);font:500 13px/1.4 var(--f-ui);letter-spacing:0;text-transform:none;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .14s,transform .14s var(--ease)}
+[data-tip]:hover::after,[data-tip]:focus-visible::after,[data-tip]:focus-within::after,[data-tip].tip-on::after{opacity:1;transform:translate(-50%,0)}
+[data-tip-pos="bottom"]::after{bottom:auto;top:calc(100% + 10px);transform:translate(-50%,-4px)}
+[data-tip-pos="bottom-end"]::after{bottom:auto;top:calc(100% + 10px);left:auto;right:0;transform:translate(0,-4px)}
+[data-tip-pos="bottom-end"]:hover::after,[data-tip-pos="bottom-end"]:focus-visible::after,[data-tip-pos="bottom-end"].tip-on::after{transform:translate(0,0)}
+
+/* ---------- countdown ring ---------- */
+.cd{position:relative;width:var(--size,48px);height:var(--size,48px);flex:none}
+.cd svg{width:100%;height:100%;transform:rotate(-90deg)}
+.cd .trk{fill:none;stroke:var(--s3)}
+.cd .bar{fill:none;stroke:var(--lime-tx);stroke-linecap:round;transition:stroke-dashoffset .9s linear,stroke .3s}
+.cd[data-state="warn"] .bar{stroke:var(--amber-tx)}
+.cd[data-state="danger"] .bar{stroke:var(--red-tx)}
+.cd-l{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center;gap:4px}
+.cd-l b{font:700 calc(var(--size,48px) * .22)/1 var(--f-display);font-variant-numeric:tabular-nums}
+.cd-l span{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3)}
+.cd[data-state="warn"] .cd-l b{color:var(--amber-tx)}
+.cd[data-state="danger"] .cd-l b{color:var(--red-tx)}
+.cd.mini .cd-l{display:none}
+.cd.tick{animation:tick-pulse .3s var(--ease)}
+@keyframes tick-pulse{40%{transform:scale(1.05)}}
+
+/* ---------- screens: frame ---------- */
+.screen{margin-top:72px}
+.screen:first-child{margin-top:0}
+.screen-cap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:end;margin-bottom:16px}
+.screen-cap h3{font:700 26px/1.1 var(--f-display);letter-spacing:-.025em;display:flex;align-items:baseline;gap:12px}
+.screen-cap h3 .idx{font:600 13px/1 var(--f-mono);color:var(--tx3);letter-spacing:0}
+.screen-cap p{color:var(--tx2);font-size:14.5px;margin-top:10px;max-width:72ch}
+.notes{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-content:flex-end}
+.screen-tools{display:flex;gap:10px;margin-top:14px}
+.frame-wrap{position:relative;width:100%;border-radius:14px;overflow:hidden;border:1px solid var(--line2);background:var(--bg)}
+.frame{position:absolute;left:0;top:0;width:1440px;height:900px;transform-origin:0 0;overflow:hidden}
+.app{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:400 15px/1.5 var(--f-ui)}
+.chart{min-height:0;min-width:0}
+
+/* HUD */
+.hud{flex:none;height:72px;display:flex;align-items:center;gap:22px;padding:0 24px;background:var(--s1);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:var(--lime);color:var(--on-lime);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 var(--lime-edge)}
+.logo-mark .i{width:21px;height:21px}
+.logo-word{font:800 19px/1 var(--f-display);letter-spacing:.02em}
+.seg-hud button{height:44px;padding:0 18px;font-size:15px}
+.hud-right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.pu{display:flex;align-items:center;gap:8px;padding:5px 9px 5px 5px;border-radius:14px;background:var(--s2);border:1px solid var(--line)}
+.pu-slot{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--tx3);border:1px dashed var(--line2)}
+.pu-slot .i{width:18px;height:18px}
+.pu-lbl{display:grid;gap:4px;line-height:1}
+.pu-lbl b{font:700 15px/1 var(--f-display)}
+.pu-lbl span{font:600 10px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3)}
+.score-box{display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding:0 4px}
+.score-box b{font:700 22px/1 var(--f-display);letter-spacing:-.01em}
+.score-box span{font:600 10.5px/1 var(--f-ui);letter-spacing:.12em;color:var(--tx3);text-transform:uppercase}
+.rank-badge{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 13px 0 10px;border-radius:12px;background:var(--violet-soft);color:var(--violet-tx);font:700 17px/1 var(--f-display)}
+
+/* hub */
+.hub{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto auto minmax(0,1fr);gap:18px 20px;padding:20px 32px 22px}
+.hub-side{grid-column:2;grid-row:1/span 3;display:flex;flex-direction:column;gap:18px;min-height:0}
+.rooms{padding:20px 22px 20px}
+.rooms-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:16px}
+.rooms-head p{margin-top:8px;color:var(--tx2);font-size:14.5px}
+.rooms-cta{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.rooms-cta .row{gap:10px;flex-wrap:nowrap}
+.live-dot{position:relative;width:8px;height:8px;border-radius:50%;background:var(--lime-tx);flex:none}
+.live-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--lime-tx);opacity:0;animation:ping 2.2s var(--ease) infinite}
+@keyframes ping{0%{transform:scale(.5);opacity:.7}80%,100%{transform:scale(1.4);opacity:0}}
+.kicker.live{color:var(--lime-tx)}
+.room-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.room{display:flex;flex-direction:column;gap:10px;padding:14px 16px 14px;border-radius:16px;background:var(--s2);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl);transition:border-color .16s,transform .16s var(--ease);min-width:0}
+.room:hover{border-color:var(--line2);transform:translateY(-2px)}
+.room-top{display:flex;align-items:center;justify-content:space-between}
+.seat-n{font:700 17px/1 var(--f-display)}
+.seat-n small{font:600 12px/1 var(--f-ui);color:var(--tx3);margin-left:2px}
+.room h3{font:600 17.5px/1.25 var(--f-ui);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-host{font-size:13px;color:var(--tx3);margin-top:3px}
+.room-host b{color:var(--tx2)}
+.rounds{display:grid;gap:7px;min-height:72px;align-content:start}
+.rounds li{display:flex;align-items:center;gap:10px;font-size:14px;min-width:0}
+.rounds .rn{font:600 11.5px/1 var(--f-mono);color:var(--tx3);width:20px;flex:none}
+.rounds .rt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.seats{display:flex;gap:4px}
+.rec{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.activity{padding:14px 18px 6px;display:flex;flex-direction:column;gap:4px}
+.activity .chart{flex:1}
+.activity .panel-h .row{gap:12px;flex-wrap:nowrap}
+.spot{padding:18px 20px 20px;display:flex;flex-direction:column;gap:15px}
+.spot-main{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.big-rank{font:800 58px/.9 var(--f-display);letter-spacing:-.045em;white-space:nowrap}
+.big-rank small{font:600 15px/1 var(--f-ui);color:var(--tx3);letter-spacing:0;margin-left:8px}
+.score-big{font:700 24px/1 var(--f-display);letter-spacing:-.01em;text-align:right;margin-bottom:8px}
+.score-big small{font:600 12px/1 var(--f-ui);color:var(--tx3);margin-left:4px;letter-spacing:.04em}
+.tp{display:grid;gap:8px}
+.tp-bar{height:10px;border-radius:6px;background:var(--s3);overflow:hidden;box-shadow:inset 0 1px 2px var(--well)}
+.tp-bar i{display:block;height:100%;border-radius:6px;background:var(--violet)}
+.tp-lbl{display:flex;justify-content:space-between;font:500 12.5px/1 var(--f-ui);color:var(--tx3)}
+.tp-lbl b{color:var(--tx)}
+.nb{display:grid;gap:4px}
+.nb li{display:grid;grid-template-columns:26px 28px minmax(0,1fr) auto 34px;gap:10px;align-items:center;padding:5px 10px 5px 8px;border-radius:10px;font-size:14px}
+.nb .r{font:700 13px/1 var(--f-display);color:var(--tx3);text-align:right}
+.nb .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.nb .s{font:700 14px/1 var(--f-display)}
+.nb .d{font:600 12px/1 var(--f-mono);color:var(--tx3);text-align:right}
+.nb li.me{background:var(--violet-soft);color:var(--violet-tx)}
+.nb li.me .r,.nb li.me .d{color:var(--violet-tx)}
+.nudge{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--s2);border:1px solid var(--line);font-size:13.5px;line-height:1.35;color:var(--tx2)}
+.nudge b{color:var(--tx)}
+.nudge .i{width:18px;height:18px;color:var(--lime-tx)}
+.battles{padding:18px 20px 12px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow:hidden}
+.battle{padding:10px 0 11px;border-top:1px solid var(--line);display:grid;gap:8px}
+.battle:first-child{border-top:0;padding-top:0}
+.b-top{display:flex;align-items:center;gap:8px;min-width:0}
+.b-top b{font:600 14.5px/1.2 var(--f-ui);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-top .subtle{font-size:12.5px;white-space:nowrap}
+.b-rounds{display:flex;flex-wrap:wrap;gap:6px}
+.wchip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:7px;background:var(--s2);border:1px solid var(--line);font:500 12px/1 var(--f-ui);color:var(--tx2);white-space:nowrap}
+.wchip .rn{font:600 11px/1 var(--f-mono);color:var(--tx3)}
+.wchip .i{width:12px;height:12px;color:var(--amber-tx)}
+.wchip.me{background:var(--lime-soft);border-color:transparent;color:var(--lime-tx)}
+.wchip.me .i,.wchip.me .rn{color:var(--lime-tx)}
+.wchip.none{border-style:dashed;background:transparent;color:var(--tx3)}
+
+/* practice */
+.practice{flex:1;min-height:0;display:flex;flex-direction:column}
+.pr-bar{flex:none;padding:22px 32px 18px;display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line)}
+.pr-bar h1{margin-right:8px}
+.pr-prog{margin-left:auto;display:flex;align-items:center;gap:12px;padding:8px 14px;height:52px;border-radius:14px;background:var(--s1);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl)}
+.pr-prog b{font:700 22px/1 var(--f-display)}
+.pr-prog b small{font:600 13px/1 var(--f-ui);color:var(--tx3);margin-left:2px}
+.pr-prog .tp-bar{width:120px;height:8px}
+.pr-prog .kicker{font-size:10.5px}
+.rails{flex:1;min-height:0;overflow-y:auto;padding:0 0 32px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.rails-note{display:flex;align-items:center;gap:10px;padding:14px 32px 0;font-size:13px;color:var(--tx3)}
+.rails-note .i{width:15px;height:15px}
+.rails-note b{color:var(--tx2)}
+.rail{padding-top:18px}
+.rail[hidden]{display:none}
+.rail-h{display:flex;align-items:center;gap:14px;padding:0 32px;margin-bottom:10px}
+.rail-h h2{font:600 20px/1 var(--f-display);letter-spacing:-.015em}
+.rail-h .cnt{font:600 12px/1 var(--f-mono);color:var(--tx3);padding:5px 7px;border-radius:6px;background:var(--s2);border:1px solid var(--line)}
+.you-prog{display:flex;align-items:center;gap:8px;font:500 13px/1 var(--f-ui);color:var(--tx2)}
+.you-prog .mini{width:64px;height:6px;border-radius:4px;background:var(--s3);overflow:hidden}
+.you-prog .mini i{display:block;height:100%;background:var(--lime-tx);border-radius:4px}
+.rail-nav{margin-left:auto;display:flex;gap:8px}
+.rail-track{display:flex;gap:16px;overflow-x:auto;padding:4px 32px 10px;scroll-padding:0 32px;scroll-snap-type:x proximity;scrollbar-width:none}
+.rail-track::-webkit-scrollbar{display:none}
+.rails[data-filter="Easy"] .ccard:not([data-d="Easy"]),.rails[data-filter="Medium"] .ccard:not([data-d="Medium"]),.rails[data-filter="Hard"] .ccard:not([data-d="Hard"]){display:none}
+
+/* focus + live */
+.focus{background-color:var(--bg);background-image:radial-gradient(var(--dot) 1px,transparent 1.4px);background-size:22px 22px}
+.fbar{position:absolute;left:20px;right:20px;top:16px;height:60px;z-index:3}
+.cap{display:flex;align-items:center;gap:10px;height:60px;padding:0 8px;border-radius:16px;background:var(--s1);border:1px solid var(--line2);box-shadow:inset 0 1px 0 var(--hl),0 14px 30px -18px var(--drop);position:absolute;top:0}
+.cap-left{left:0}
+.cap-hud{left:50%;transform:translateX(-50%)}
+.cap-title{display:flex;flex-direction:column;gap:4px;padding:0 6px 0 2px;min-width:0}
+.cap-title b{font:600 16px/1.15 var(--f-ui);letter-spacing:-.01em;white-space:nowrap}
+.cap-title span{font:500 12.5px/1.15 var(--f-ui);color:var(--tx3);white-space:nowrap}
+.vsep{width:1px;height:28px;background:var(--line2);margin:0 2px;flex:none}
+.hud-stat{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:0 8px}
+.hud-stat .lbl{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);white-space:nowrap}
+.hud-stat b{font:700 20px/1 var(--f-display);font-variant-numeric:tabular-nums}
+.hud-stat b.lime{color:var(--lime-tx)}
+.float{position:absolute;background:var(--s1);border:1px solid var(--line2);border-radius:18px;box-shadow:inset 0 1px 0 var(--hl),0 18px 40px -22px var(--drop)}
+.brief{left:20px;top:92px;width:420px;display:flex;flex-direction:column;overflow:hidden}
+.brief-h{flex:none;height:56px;display:flex;align-items:stretch;justify-content:space-between;gap:10px;padding:8px 10px 0 8px;border-bottom:1px solid var(--line)}
+.brief-h .btn{align-self:center;margin-top:-8px}
+.brief-b{padding:16px 18px;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:14.5px;line-height:1.55;color:var(--tx2)}
+.brief-b h3{font:600 21px/1.2 var(--f-ui);color:var(--tx);letter-spacing:-.015em}
+.brief-b code{font:500 13px/1 var(--f-mono);color:var(--tx);background:var(--s2);border:1px solid var(--line);padding:2px 5px;border-radius:5px}
+.ex{padding:10px 12px;border-radius:12px;background:var(--s2);border:1px solid var(--line);font:500 13px/1.65 var(--f-mono);color:var(--tx)}
+.ex span{color:var(--tx3);display:inline-block;width:56px}
+.brief-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.editor{left:456px;right:20px;top:92px;display:flex;flex-direction:column;overflow:hidden}
+.ed-h{flex:none;display:flex;align-items:center;gap:12px;height:52px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);font:500 13px/1 var(--f-ui);color:var(--tx3)}
+.ed-file{display:inline-flex;align-items:center;gap:8px;font:600 13.5px/1 var(--f-mono);color:var(--tx)}
+.ed-file .i{width:16px;height:16px;color:var(--tx3)}
+.ed-sp{flex:1}
+.code{flex:1;padding:14px 0;font:400 14.5px/25px var(--f-mono);color:var(--code-fn);counter-reset:ln;overflow:hidden;tab-size:2}
+.code .ln{display:flex;white-space:pre;padding-right:16px;min-height:25px}
+.code .ln::before{counter-increment:ln;content:counter(ln);flex:none;width:54px;padding-right:20px;text-align:right;color:var(--tx3)}
+.code .ln.cur{background:var(--s2)}
+.code .ln.cur::before{color:var(--tx)}
+.tok-kw{color:var(--code-kw)}.tok-str{color:var(--code-str)}.tok-num{color:var(--code-num)}.tok-com{color:var(--code-com);font-style:italic}.tok-fn{color:var(--code-fn);font-weight:600}
+.code .lc{white-space:pre}
+.caret{display:inline-block;width:2px;height:19px;margin-left:1px;vertical-align:-4px;background:var(--lime-tx);animation:caret 1.1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.drawer{position:absolute;left:20px;right:20px;bottom:0;height:344px;border-radius:20px 20px 0 0;background:var(--s1);border:1px solid var(--line2);border-bottom:0;box-shadow:inset 0 1px 0 var(--hl),0 -18px 40px -24px var(--drop);display:flex;flex-direction:column;z-index:2}
+.drawer.collapsed{height:58px}
+.grip{position:absolute;left:50%;top:6px;width:40px;height:4px;border-radius:4px;background:var(--line2);transform:translateX(-50%)}
+.drawer-h{flex:none;height:56px;display:flex;align-items:center;gap:14px;padding:6px 12px 0 18px;border-bottom:1px solid var(--line)}
+.drawer.collapsed .drawer-h{border-bottom:0}
+.drawer-title{display:flex;align-items:center;gap:8px;font:600 14.5px/1 var(--f-ui);white-space:nowrap}
+.drawer-title .i{width:18px;height:18px;color:var(--tx3)}
+.drawer-sum{display:flex;align-items:center;gap:8px;font:500 13.5px/1 var(--f-ui);color:var(--tx2);white-space:nowrap}
+.drawer-sum .ok{color:var(--lime-tx);font-weight:600}
+.drawer-h .end{margin-left:auto;display:flex;align-items:center;gap:12px}
+.drawer-b{flex:1;min-height:0;display:grid;grid-template-columns:420px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.verdict{padding:16px 22px 16px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.v-row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.v-badge{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 16px 0 8px;border-radius:13px;background:var(--lime);color:var(--on-lime);font:700 18px/1 var(--f-display);letter-spacing:-.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 var(--lime-edge)}
+.v-badge .ck{width:30px;height:30px;border-radius:9px;background:var(--on-lime);color:var(--lime);display:grid;place-items:center}
+.v-badge .ck .i{width:18px;height:18px}
+.v-pts{font:800 40px/1 var(--f-display);color:var(--lime-tx);letter-spacing:-.03em;white-space:nowrap}
+.v-pts small{font:600 14px/1 var(--f-ui);letter-spacing:0;margin-left:4px;color:var(--tx2)}
+.verdict p{font-size:14px;color:var(--tx2);line-height:1.5}
+.deltas{display:grid;gap:6px;margin-top:auto}
+.deltas div{display:flex;align-items:center;justify-content:space-between;gap:12px;height:36px;padding:0 12px;border-radius:10px;background:var(--s2);border:1px solid var(--line);min-width:0}
+.deltas dt{font:600 10.5px/1.2 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);white-space:nowrap}
+.deltas dd{font:500 13.5px/1.2 var(--f-ui);color:var(--tx2);white-space:nowrap}
+.deltas dd b{color:var(--tx);font:700 14.5px/1 var(--f-display)}
+.deltas dd .subtle{font-size:12px}
+.tests{padding:12px 18px;display:grid;gap:7px;align-content:start;min-width:0;min-height:0;overflow:hidden}
+.test{display:grid;grid-template-columns:30px minmax(0,1.5fr) minmax(0,.55fr) minmax(0,.55fr) auto;gap:14px;align-items:center;padding:8px 12px 8px 10px;border-radius:12px;background:var(--s2);border:1px solid var(--line)}
+.t-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--lime);color:var(--on-lime)}
+.t-ic .i{width:17px;height:17px}
+.test .lbl{display:flex;align-items:center;gap:6px;font:600 10.5px/1 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:6px}
+.test .lbl .i{width:12px;height:12px}
+.test code{display:block;font:500 13px/1.3 var(--f-mono);color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.test .hid{font:500 13px/1.3 var(--f-ui);color:var(--tx3)}
+.test .wide{grid-column:2/span 3}
+.drawer.play{animation:drawer-up .5s var(--ease)}
+.drawer.play .v-badge{animation:pop .45s var(--ease) .3s both}
+.drawer.play .test{animation:tick .32s var(--ease) both;animation-delay:calc(var(--i) * 110ms + 340ms)}
+@keyframes drawer-up{from{transform:translateY(100%)}}
+@keyframes tick{from{opacity:0;transform:translateX(-10px)}}
+.ftoast{position:absolute;right:20px;top:16px;z-index:4}
+.mtoast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:4}
+.solo .brief,.solo .editor{bottom:358px}
+.live .editor{bottom:72px;right:308px}
+.live .brief{bottom:auto}
+.timer-card{left:20px;width:420px;bottom:72px;padding:18px 20px;display:flex;gap:20px;align-items:center}
+.tc-b{display:grid;gap:8px;justify-items:start;min-width:0}
+.tc-b b{font:700 24px/1 var(--f-display);letter-spacing:-.02em}
+.tc-b p{font-size:13px;line-height:1.45;color:var(--tx2)}
+.opps{right:20px;top:92px;width:272px;padding:16px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.opps-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px}
+.opp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 9px 8px 8px;border-radius:13px;background:var(--s2);border:1px solid var(--line)}
+.opp .nm{font:600 14px/1.2 var(--f-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp .sub{font:500 12px/1.2 var(--f-ui);color:var(--tx3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp.me{border-color:var(--violet-edge)}
+.opp.open{background:transparent;border-style:dashed}
+.opps-foot{margin-top:4px;font-size:12.5px;line-height:1.5;color:var(--tx3);padding:12px 4px 0;border-top:1px solid var(--line)}
+.opps-foot b{color:var(--tx2)}
+
+/* ladder */
+.ladder{flex:1;min-height:0;display:grid;grid-template-columns:556px minmax(0,1fr) 330px;grid-template-rows:330px minmax(0,1fr);gap:18px 20px;padding:22px 32px 24px}
+.podium{padding:18px 20px 0;display:flex;flex-direction:column;overflow:hidden}
+.pod-layers{position:relative;flex:1;min-height:0;margin-top:12px}
+.pod-layer{position:absolute;inset:0}
+.pod-layer.off{visibility:hidden}
+.plinths{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.pl{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;min-width:0}
+.pl .av{--s:50px}
+.pl .nm{font:600 15px/1.2 var(--f-ui)}
+.pl .sc{font:800 25px/1 var(--f-display);letter-spacing:-.02em}
+.pl .sc small{font:600 11px/1 var(--f-ui);letter-spacing:.1em;color:var(--tx3);margin-left:4px}
+.pl .mt{font:500 12.5px/1.2 var(--f-ui);color:var(--tx3)}
+.block{width:100%;margin-top:6px;border-radius:14px 14px 0 0;background:var(--s2);border:1px solid var(--line2);border-bottom:0;box-shadow:inset 0 1px 0 var(--hl);display:grid;place-items:start center;padding-top:12px;font:800 32px/1 var(--f-display);color:var(--tx2)}
+.pl.p1 .block{height:92px;background:var(--s3);color:var(--lime-tx)}
+.pl.p2 .block{height:66px}
+.pl.p3 .block{height:48px}
+.pl.p1 .av{--s:60px;background:var(--lime);color:var(--on-lime);border-color:var(--lime-edge)}
+.dist,.ppanel{padding:16px 18px 8px;display:flex;flex-direction:column;gap:4px}
+.dist .chart,.ppanel .chart{flex:1}
+.mypos{padding:18px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.mypos .big-rank{font-size:52px}
+.moves{display:grid;gap:6px}
+.moves li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:11px;background:var(--s2);border:1px solid var(--line);font-size:13.5px;color:var(--tx2)}
+.moves li b{color:var(--tx);font:700 14px/1 var(--f-display)}
+.rungs{grid-column:1/-1;padding:14px 20px 12px;display:flex;flex-direction:column;min-height:0}
+.rungs-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px}
+.rung{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.rung-l{display:flex;align-items:center;gap:12px}
+.rung-l svg{color:var(--violet-tx)}
+.rung-l b{display:block;font:700 14.5px/1.1 var(--f-display)}
+.rung-l span{display:block;font:500 12px/1.2 var(--f-ui);color:var(--tx3);margin-top:4px;white-space:nowrap}
+.rung-p{display:flex;flex-wrap:wrap;gap:6px}
+.pc{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px 0 5px;border-radius:10px;background:var(--s2);border:1px solid var(--line);font:500 13.5px/1 var(--f-ui);white-space:nowrap}
+.pc .r{font:700 11.5px/1 var(--f-mono);color:var(--tx2);min-width:24px;height:22px;padding:0 4px;display:grid;place-items:center;border-radius:6px;background:var(--s3)}
+.pc .s{font:700 12.5px/1 var(--f-display);color:var(--tx2)}
+.pc.me{background:var(--violet);border-color:var(--violet-edge);color:var(--on-violet)}
+.pc.me .r{background:var(--on-violet);color:var(--violet)}
+.pc.me .s{color:var(--on-violet)}
+.rung.me-tier .rung-l b{color:var(--violet-tx)}
+
+/* profile */
+.profile{flex:1;min-height:0;display:grid;grid-template-columns:380px minmax(0,1fr) minmax(0,1fr);grid-template-rows:372px minmax(0,1fr);gap:18px 20px;padding:22px 32px 24px}
+.pcard{grid-row:1/span 2;padding:20px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.pc-top{display:flex;gap:16px;align-items:center}
+.pc-top .av{--s:84px;border-radius:24px}
+.pc-top h1{font:700 22px/1.15 var(--f-display);letter-spacing:-.02em}
+.pc-top p{font-size:13px;color:var(--tx3);margin-top:5px}
+.pc-top .row{margin-top:10px;gap:8px}
+.pc-top .rank-badge{height:32px;font-size:14px;padding:0 10px 0 7px;border-radius:9px}
+.pstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pstats div{padding:11px 14px;border-radius:12px;background:var(--s2);border:1px solid var(--line)}
+.pstats dt{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--tx3)}
+.pstats dd{font:700 24px/1 var(--f-display);margin-top:9px;letter-spacing:-.02em}
+.pstats dd small{font:600 13px/1 var(--f-ui);color:var(--tx3);letter-spacing:0;margin-left:3px}
+.pcard .kicker{margin-bottom:-6px}
+.subs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
+.subs li:first-child{border-top:0}
+.subs .t{font:600 13.5px/1.2 var(--f-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subs .m{grid-column:1;font:500 12px/1.2 var(--f-ui);color:var(--tx3)}
+.subs .chip{grid-row:1/span 2;grid-column:2}
+.stack2{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:18px;min-height:0}
+.cal-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 2px}
+.cal-stats div{padding:10px 12px;border-radius:12px;background:var(--s2);border:1px solid var(--line)}
+.cal-stats dt{font:600 10.5px/1.2 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
+.cal-stats dd{font:700 20px/1 var(--f-display);margin-top:8px}
+.cal-stats dd small{font:500 12px/1 var(--f-ui);color:var(--tx3);margin-left:4px}
+.ppanel .foot{font-size:12px;color:var(--tx3);padding:4px 0 8px}
+
+.doc-foot{margin-top:88px;padding-top:24px;border-top:1px solid var(--line);color:var(--tx3);font-size:13px;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="topnav">
+  <div class="topnav-in">
+    <div class="brand"><span class="logo-mark" id="brandMark"></span>B · Arena</div>
+    <nav aria-label="Sections">
+      <a href="#system">System</a><a href="#s-hub">Battle hub</a><a href="#s-practice">Practice</a><a href="#s-focus">Focus</a><a href="#s-live">Live room</a><a href="#s-ladder">Ladder</a><a href="#s-profile">Profile</a>
+    </nav>
+    <div class="seg seg-sm" role="group" aria-label="Colour theme" id="themeSeg">
+      <button type="button" data-theme-set="dark" aria-pressed="true"><span data-icon="moon"></span>Dark</button>
+      <button type="button" data-theme-set="light" aria-pressed="false"><span data-icon="sun"></span>Light</button>
+    </div>
+  </div>
+</header>
+
+<main class="doc">
+  <section class="intro" aria-labelledby="title">
+    <div>
+      <span class="kicker">CDB · Code Debugging Battle · Design direction B</span>
+      <h1 id="title">Arena<span class="dot">.</span></h1>
+      <p class="lede"><strong>Arena treats CDB as a game you come back to, not a course you work through.</strong> A top HUD replaces the sidebar, so the full width belongs to play while your rank, score and power-ups stay in view on every screen. Home is a battle hub that leads with the live rooms, because racing other players is what sets CDB apart from a problem list. Practice is browsed like a game library, one rail per category. Opening a challenge drops all chrome: a focus canvas, one floating HUD for Run and Submit, and a drawer that slides up with the verdict.</p>
+      <div class="meta-row" id="metaRow"></div>
+    </div>
+    <div class="verdicts">
+      <div class="vbox pick">
+        <h3><i></i>Why pick it</h3>
+        <ul>
+          <li><b>Multiplayer is the front door.</b> Waiting rooms and a quick-match button sit at the top of home, so the feature that makes CDB different gets used.</li>
+          <li><b>One loop while coding.</b> In focus mode, Run, Submit, the timer and the verdict live in two places only: the floating HUD and the results drawer.</li>
+          <li><b>Progress is always visible.</b> Score, rank and power-ups ride in the HUD, and each accepted submit shows what it changed: points, ladder position, tier.</li>
+        </ul>
+      </div>
+      <div class="vbox watch">
+        <h3><i></i>Watch out for</h3>
+        <ul>
+          <li><b>Tiers are invented.</b> Score bands and tier names are a presentation proposal and need a product decision before anyone sees them.</li>
+          <li><b>Rails hide content.</b> About four and a half cards per category show at once; keep the difficulty filter and add a plain list view.</li>
+          <li><b>Game styling can tire.</b> Chunky controls and big numerals suit play; admin and long reading screens should use the quieter parts of the system.</li>
+          <li><b>Unbounded is wide.</b> Keep it to numerals and short headings, never body copy.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="system" aria-labelledby="sys-h">
+    <div class="sec-h"><span class="idx">01</span><h2 id="sys-h">Design system</h2><p>Dark first: graphite surfaces, acid lime for success and the main action, violet for live play and for you. Depth comes from borders, a 1 px inner highlight and a 2 px button lip, never from glow or blur.</p></div>
+
+    <h3 class="sub-h" style="margin-top:0">Palette and measured contrast <small>Ratios are computed in the browser from the hex values below (WCAG 2.x relative luminance). AA for text is 4.5:1.</small></h3>
+    <div class="pal-grid" id="palGrid"></div>
+
+    <h3 class="sub-h">Type scale <small>Unbounded for numerals and short headings, Geist for interface text, Geist Mono for code and data.</small></h3>
+    <div class="type-list" id="typeList"></div>
+
+    <h3 class="sub-h">Radius, spacing, depth</h3>
+    <div class="tok-grid" id="tokGrid"></div>
+
+    <h3 class="sub-h">Components <small>Everything here is live: hover, tab to it, press it. Pinned rows show each state side by side.</small></h3>
+    <div class="comp-grid" id="compGrid"></div>
+
+    <h3 class="sub-h">Chart theme <small>ECharts 6.1.0 with registered arena-dark and arena-light themes, re-initialised on every theme switch.</small></h3>
+    <div class="comp" id="chartPrev"></div>
+  </section>
+
+  <section class="sec" id="screens" aria-labelledby="scr-h">
+    <div class="sec-h"><span class="idx">02</span><h2 id="scr-h">Screens</h2><p>Each frame is rendered at 1440 × 900 and scaled to the column. Every number, name and list comes from data.js. Dashed notes mark what is a proposal rather than a feature of today's app.</p></div>
+    <div id="screenList"></div>
+  </section>
+
+  <footer class="doc-foot" id="foot"></footer>
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog class="dlg" id="hintDlg" aria-labelledby="hintDlgT">
+  <div class="dlg-b">
+    <span class="dlg-ic" data-icon="bulb"></span>
+    <h2 id="hintDlgT">Reveal hint 1 of 2?</h2>
+    <p>This costs 5 points from your score. Opening a hint you have already paid for is free.</p>
+  </div>
+  <div class="dlg-f">
+    <button class="btn btn-secondary" type="button" data-dlg="cancel">Keep trying</button>
+    <button class="btn btn-primary" type="button" data-dlg="ok">Reveal for 5 pts</button>
+  </div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+<script>
+(function () {
+'use strict';
+const D = window.CDB_DATA;
+const PALETTE = window.ARENA_PALETTE, CHART = window.ARENA_CHART, FX = window.ARENA_FX;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+if (!D) { $('#screenList').innerHTML = '<p class="muted">data.js did not load, so the screens cannot render.</p>'; return; }
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const toDate = (s) => new Date(String(s).length === 10 ? s + 'T00:00:00Z' : s);
+const fdate = (s) => { const d = toDate(s); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; };
+const fdateY = (s) => fdate(s) + ' ' + toDate(s).getUTCFullYear();
+const NOW = new Date(D.generatedAt);
+const ago = (iso) => {
+  const m = Math.round((NOW - new Date(iso)) / 60000);
+  if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60); if (h < 24) return h + ' h ago';
+  const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d + ' days ago';
+};
+const PTS = { Easy: 10, Medium: 20, Hard: 30 };
+const DORD = { Easy: 0, Medium: 1, Hard: 2 };
+const ME = D.profile.username;
+const LB = D.leaderboard;
+const MY = LB.find((r) => r.username === ME);
+const initials = (n) => { const p = n.split(/[._\s-]+/).filter(Boolean); return (p.length > 1 ? p[0][0] + p[1][0] : n.slice(0, 2)).toUpperCase(); };
+/* Rank a score would reach, as a range when it ties with other players. */
+const rankFor = (score) => {
+  const above = LB.filter((r) => r.username !== ME && r.score > score).length + 1;
+  const tied = LB.filter((r) => r.username !== ME && r.score === score).length;
+  return tied ? `${above}–${above + tied}` : String(above);
+};
+const chal = (t) => D.challenges.find((c) => c.title === t);
+const FONT = 'Geist, system-ui, sans-serif';
+const FONT_D = 'Unbounded, Geist, sans-serif';
+const theme = () => document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+
+/* ---------- icons (Lucide outlines) ---------- */
+const I = {
+  bug: '<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
+  swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  'chev-right': '<path d="m9 18 6-6-6-6"/>',
+  'chev-left': '<path d="m15 18-6-6 6-6"/>',
+  'chev-up': '<path d="m18 15-6-6-6 6"/>',
+  'chev-down': '<path d="m6 9 6 6 6-6"/>',
+  arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+  puzzle: '<path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/>',
+  cpu: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+  mountain: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  medal: '<path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2"/><path d="m13 12 5.88-9.8"/><path d="M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/>',
+  file: '<path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'
+};
+const ic = (n, s) => `<svg class="i"${s ? ` style="width:${s}px;height:${s}px"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+/* ---------- tiers: PROPOSAL, derived from score bands ---------- */
+const TIERS = [
+  { name: 'Apex', min: 300, band: '300+ pts', level: 4 },
+  { name: 'Elite', min: 150, band: '150–299 pts', level: 3 },
+  { name: 'Challenger', min: 75, band: '75–149 pts', level: 2 },
+  { name: 'Rookie', min: 1, band: '1–74 pts', level: 1 },
+  { name: 'Unranked', min: 0, band: '0 pts', level: 0 }
+];
+const tierOf = (score) => TIERS.find((t) => score >= t.min);
+const emblem = (level, size = 22) => {
+  const hex = 'M12 2.2 20.6 7.1v9.8L12 21.8 3.4 16.9V7.1Z';
+  const open = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`;
+  if (level === 0) return `${open}<path d="${hex}" stroke-dasharray="2.4 2.4"/></svg>`;
+  const ys = level === 1 ? [13.6] : level === 2 ? [11.6, 15.6] : [9.8, 13.3, 16.8];
+  const chev = ys.map((y) => `<path d="M8.4 ${y} 12 ${(y - 2.5).toFixed(1)} 15.6 ${y}"/>`).join('');
+  return `${open}<path d="${hex}"${level === 4 ? ' fill="currentColor" fill-opacity=".2"' : ''}/>${chev}</svg>`;
+};
+
+/* ---------- derived data ---------- */
+const solvedSet = new Set(D.profile.recent.filter((r) => r.verdict === 'Accepted').map((r) => r.title));
+const onlyEasy = D.profile.byDifficulty.filter((d) => d.difficulty !== 'Easy').every((d) => d.solved === 0);
+D.profile.byCategory.forEach((cat) => {
+  const all = D.challenges.filter((c) => c.category === cat.name);
+  const easy = all.filter((c) => c.difficulty === 'Easy');
+  if (cat.solved === cat.total) all.forEach((c) => solvedSet.add(c.title));
+  else if (onlyEasy && cat.solved === easy.length) easy.forEach((c) => solvedSet.add(c.title));
+});
+const attemptedSet = new Set(D.profile.recent.filter((r) => r.verdict !== 'Accepted' && !solvedSet.has(r.title)).map((r) => r.title));
+const roomsDone = [...D.rooms.completed].sort((a, b) => b.date.localeCompare(a.date));
+const myRooms = roomsDone.filter((r) => r.players.includes(ME));
+const myRoundWins = myRooms.reduce((n, r) => n + r.rounds.filter((x) => x.winner === ME).length, 0);
+
+/* ---------- small renderers ---------- */
+const pips = (d) => `<span class="pips" data-d="${d}" aria-hidden="true"><i></i><i></i><i></i></span>`;
+const diffChip = (d) => `<span class="chip chip-d" data-d="${d}">${pips(d)}${d}</span>`;
+const accRing = (v) => `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="14" fill="none" stroke-width="4"/><circle class="ring-val" cx="18" cy="18" r="14" fill="none" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="${v} 100" transform="rotate(-90 18 18)"/></svg>`;
+const av = (name, size, extra = '') => `<span class="av ${name === ME ? 'me' : ''} ${extra}" style="--s:${size}px" title="${esc(name)}">${initials(name)}</span>`;
+const toastHTML = (kind, title, sub) => `<div class="toast" role="status"><span class="ti ${kind}">${ic(kind === 'ok' ? 'check' : kind === 'err' ? 'alert' : 'info')}</span><div><b>${title}</b>${sub ? `<span class="ts">${sub}</span>` : ''}</div></div>`;
+
+function ccard(c, o = {}) {
+  const solved = solvedSet.has(c.title), tried = !solved && attemptedSet.has(c.title);
+  const right = solved ? `<span class="chip chip-ok">${ic('check')}Solved</span>` : `<span class="pts">+${PTS[c.difficulty]}<small>pts</small></span>`;
+  const cls = `ccard ${o.compact ? 'compact' : ''} ${solved ? 'solved' : ''} ${tried ? 'tried' : ''} ${o.extra || ''}`;
+  const label = `${esc(c.title)}, ${c.difficulty}, ${c.acceptance}% acceptance, ${c.hidden} hidden tests${solved ? ', solved' : tried ? ', attempted' : ''}`;
+  if (o.compact) {
+    return `<article class="${cls}" data-d="${c.difficulty}" tabindex="0" aria-label="${label}">
+      <div class="ccard-top">${diffChip(c.difficulty)}<span class="r">${right}</span></div>
+      <h4>${esc(c.title)}</h4>
+      <span class="why">${o.why}</span>
+      <div class="cfoot">${accRing(c.acceptance)}<span><b>${c.acceptance}%</b> acc.</span><span class="sb">solved by ${c.solvedBy}</span></div>
+    </article>`;
+  }
+  return `<article class="${cls}" data-d="${c.difficulty}" tabindex="0" aria-label="${label}">
+    <div class="ccard-top">${diffChip(c.difficulty)}<span class="r">${right}</span></div>
+    <h4>${esc(c.title)}</h4>
+    <div class="ccard-sub"><span class="fn">${esc(c.fn)}()</span>${tried ? '<span class="tried-l">Attempted</span>' : ''}</div>
+    <div class="ccard-stats">
+      <div class="acc">${accRing(c.acceptance)}<div class="stat"><b>${c.acceptance}%</b><span>acceptance</span></div></div>
+      <div class="stat"><b>${c.solvedBy}</b><span>solved by</span></div>
+      <div class="stat"><b>${c.tests}${c.hidden ? `<span class="hid-n" title="${c.hidden} hidden">${ic('lock')}${c.hidden}</span>` : ''}</b><span>tests</span></div>
+    </div>
+  </article>`;
+}
+
+const TOK = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d+(?:\.\d+)?\b)|(\b(?:function|const|let|var|for|of|in|if|else|return|while|new|true|false|null|undefined)\b)|([A-Za-z_$][\w$]*(?=\s*\())/g;
+function hl(src) {
+  return src.split('\n').map((line) => {
+    let out = '', last = 0;
+    line.replace(TOK, (m, com, str, num, kw, fn, idx) => {
+      out += esc(line.slice(last, idx));
+      const cls = com ? 'com' : str ? 'str' : num ? 'num' : kw ? 'kw' : 'fn';
+      out += `<span class="tok-${cls}">${esc(m)}</span>`;
+      last = idx + m.length;
+      return m;
+    });
+    return out + esc(line.slice(last));
+  });
+}
+const codeLines = (src, cur) => hl(src).map((h, i) => `<div class="ln${i === cur ? ' cur' : ''}"><span class="lc">${h}${i === cur ? '<span class="caret"></span>' : ''}</span></div>`).join('');
+
+function ring(left, total, size, mini) {
+  const st = left <= 10 ? 'danger' : left <= 30 ? 'warn' : 'ok';
+  const off = 100 - (left / total) * 100;
+  const mm = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  return `<div class="cd ${mini ? 'mini' : ''}" style="--size:${size}px" data-state="${st}" role="timer" aria-label="${mm} left">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="43" stroke-width="10"/><circle class="bar" cx="50" cy="50" r="43" stroke-width="10" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${off.toFixed(2)}"/></svg>
+    <div class="cd-l"><b>${mm}</b><span>left</span></div></div>`;
+}
+
+/* ---------- HUD ---------- */
+function hud(active) {
+  const tabs = [['play', 'Play', 'swords', 's-hub'], ['practice', 'Practice', 'target', 's-practice'], ['ladder', 'Ladder', 'trophy', 's-ladder'], ['profile', 'Profile', 'user', 's-profile']];
+  const t = tierOf(MY.score);
+  const pu = D.profile.powerUps;
+  return `<header class="hud">
+    <div class="logo"><span class="logo-mark">${ic('bug')}</span><span class="logo-word">CDB</span></div>
+    <nav class="seg seg-hud" aria-label="Main">${tabs.map(([k, l, i, g]) => `<button type="button" data-goto="${g}" ${k === active ? 'aria-current="page"' : ''}>${ic(i)}${l}${k === 'play' ? `<span class="cnt live" aria-label="${D.rooms.waiting.length} rooms waiting">${D.rooms.waiting.length}</span>` : ''}</button>`).join('')}</nav>
+    <div class="hud-right">
+      <div class="pu" role="group" aria-label="Power-ups: ${pu} left">
+        <span class="pu-slot" tabindex="0" data-tip="Extra time: +30 s on the round timer. Uses 1 power-up." data-tip-pos="bottom">${ic('timer')}</span>
+        <span class="pu-slot" tabindex="0" data-tip="Skip: swap to a random other challenge. Uses 1 power-up." data-tip-pos="bottom">${ic('skip')}</span>
+        <span class="pu-lbl"><b>${pu}</b><span>power-ups</span></span>
+      </div>
+      <div class="score-box"><b>${MY.score}</b><span>points</span></div>
+      <span class="rank-badge" tabindex="0" data-tip="${t.name} tier (proposal) · rank ${MY.rank} of ${LB.length}" data-tip-pos="bottom-end">${emblem(t.level, 22)}#${MY.rank}</span>
+      ${av(ME, 44)}
+    </div>
+  </header>`;
+}
+
+/* ---------- screen: battle hub ---------- */
+function screenHub() {
+  const W = D.rooms.waiting;
+  const mins = (r) => Math.max(1, Math.round((NOW - new Date(r.createdAt)) / 60000));
+  const room = (r) => `<article class="room">
+    <div class="room-top"><span class="kicker live"><span class="live-dot"></span>Waiting · ${mins(r)} min</span><span class="seat-n">${r.players.length}<small>/5</small></span></div>
+    <div><h3 title="${esc(r.name)}">${esc(r.name)}</h3><p class="room-host">Host <b>${esc(r.host)}</b></p></div>
+    <ol class="rounds">${r.rounds.map((t, i) => { const c = chal(t); return `<li><span class="rn">R${i + 1}</span><span class="rt">${esc(t)}</span>${c ? pips(c.difficulty) : ''}</li>`; }).join('')}</ol>
+    <div class="room-foot"><div class="seats">${[0, 1, 2, 3, 4].map((i) => r.players[i] ? av(r.players[i], 28) : `<span class="av empty" style="--s:28px" title="Open seat">${ic('plus')}</span>`).join('')}</div>
+    <button class="btn btn-tonal btn-md" type="button">Join${ic('arrow')}</button></div>
+  </article>`;
+
+  const cats = [...D.profile.byCategory].sort((a, b) => (a.solved / a.total) - (b.solved / b.total) || b.total - a.total);
+  const recs = [];
+  for (const cat of cats) {
+    if (recs.length >= 4) break;
+    const pool = D.challenges.filter((c) => c.category === cat.name && !solvedSet.has(c.title) && !attemptedSet.has(c.title))
+      .sort((a, b) => DORD[a.difficulty] - DORD[b.difficulty] || b.acceptance - a.acceptance);
+    if (pool[0]) recs.push({ c: pool[0], cat });
+  }
+
+  const sub90 = D.daily.reduce((a, d) => a + d.submissions, 0), acc90 = D.daily.reduce((a, d) => a + d.accepted, 0);
+  const t = tierOf(MY.score), nextT = TIERS[TIERS.indexOf(t) - 1];
+  const pct = nextT ? Math.round((MY.score - t.min) / (nextT.min - t.min) * 100) : 100;
+  const nb = LB.filter((r) => Math.abs(r.rank - MY.rank) <= 1);
+  const plus10 = rankFor(MY.score + 10), tier10 = tierOf(MY.score + 10);
+
+  return `<div class="app">${hud('play')}
+  <main class="hub">
+    <section class="panel rooms" aria-labelledby="hub-rooms">
+      <header class="rooms-head">
+        <div><span class="kicker live"><span class="live-dot"></span>Live now</span>
+          <h1 class="h-display" id="hub-rooms" style="margin-top:10px">Join a live room</h1>
+          <p>${W.length} rooms waiting · up to 5 players · 120 s rounds, fastest correct submit wins</p></div>
+        <div class="rooms-cta"><div class="row"><button class="btn btn-secondary btn-lg" type="button">${ic('plus')}Create room</button><button class="btn btn-primary btn-lg" type="button">${ic('zap')}Quick match</button></div>
+          <span class="prop">Proposal · quick match joins the fullest open room</span></div>
+      </header>
+      <div class="room-grid">${W.map(room).join('')}</div>
+    </section>
+
+    <section class="rec" aria-labelledby="hub-rec">
+      <div class="panel-h"><h2 class="h-panel" id="hub-rec">Recommended next</h2><span class="prop">Proposal · weakest categories first, Easy before Medium</span></div>
+      <div class="rec-grid">${recs.map(({ c, cat }) => ccard(c, { compact: true, why: `${ic('target')}${esc(cat.name)} · you ${cat.solved}/${cat.total}` })).join('')}</div>
+    </section>
+
+    <section class="panel activity" aria-labelledby="hub-act">
+      <div class="panel-h"><div class="row"><h2 class="h-panel" id="hub-act">Arena activity</h2><span class="muted" id="actSum" style="font-size:13.5px" data-daily="${sub90} submissions, ${acc90} accepted in the last 90 days">${sub90} submissions, ${acc90} accepted in the last 90 days</span></div>
+        <div class="seg seg-sm" role="group" aria-label="Activity view" data-single data-act><button type="button" aria-pressed="true" data-mode="daily">90 days</button><button type="button" aria-pressed="false" data-mode="hourly">By hour</button></div></div>
+      <div class="chart" id="c-hub-act" role="img" aria-label="Platform submissions and accepted solutions per day"></div>
+    </section>
+
+    <aside class="hub-side">
+      <section class="panel spot" aria-label="Your ladder spot">
+        <div class="panel-h"><span class="kicker">Your ladder spot</span><span class="prop">Tier proposal</span></div>
+        <div class="spot-main"><div class="big-rank">#${MY.rank}<small>of ${LB.length}</small></div>
+          <div><div class="score-big">${MY.score}<small>PTS</small></div><span class="tier">${emblem(t.level, 20)}${t.name}</span></div></div>
+        <div class="tp"><div class="tp-bar"><i style="width:${pct}%"></i></div><div class="tp-lbl"><span>${t.name} from ${t.min}</span><span><b>${nextT.min - MY.score} pts</b> to ${nextT.name}</span></div></div>
+        <ol class="nb">${nb.map((r) => `<li class="${r.username === ME ? 'me' : ''}"><span class="r">${r.rank}</span>${av(r.username, 28)}<span class="n">${r.username === ME ? 'You' : esc(r.username)}</span><span class="s">${r.score}</span><span class="d">${r.username === ME ? '' : (r.score - MY.score > 0 ? '+' : '') + (r.score - MY.score)}</span></li>`).join('')}</ol>
+        <p class="nudge">${ic('zap')}<span>One Easy first solve (+10) takes you to <b>#${plus10}</b> and into ${tier10.name}.</span></p>
+      </section>
+      <section class="panel battles" aria-labelledby="hub-bat">
+        <div class="panel-h"><div><h2 class="h-panel" id="hub-bat">Recent battles</h2><p class="subtle" style="font-size:12.5px;margin-top:5px">You: ${myRooms.length} battles played, ${myRoundWins} rounds won</p></div><button class="link" type="button">All ${roomsDone.length}${ic('chev-right')}</button></div>
+        <ol>${roomsDone.slice(0, 4).map((r) => {
+          const mine = r.players.includes(ME);
+          return `<li class="battle"><div class="b-top"><b>${esc(r.name)}</b>${mine ? '<span class="chip chip-violet">You played</span>' : ''}<span class="subtle">${r.players.length} players · ${fdate(r.date)}</span></div>
+            <div class="b-rounds">${r.rounds.map((x, i) => `<span class="wchip ${x.winner === ME ? 'me' : ''} ${x.winner ? '' : 'none'}" title="${esc(x.challenge)}"><span class="rn">R${i + 1}</span>${x.winner ? ic('crown') + esc(x.winner === ME ? 'You' : x.winner) : 'No winner'}</span>`).join('')}</div></li>`;
+        }).join('')}</ol>
+      </section>
+    </aside>
+  </main></div>`;
+}
+
+/* ---------- screen: practice rails ---------- */
+function screenPractice() {
+  const total = D.challenges.length;
+  const ds = Object.fromEntries(D.difficultyStats.map((d) => [d.difficulty, d]));
+  const rails = D.categories.map((cat) => {
+    const list = D.challenges.filter((c) => c.category === cat.name).sort((a, b) => DORD[a.difficulty] - DORD[b.difficulty] || b.solvedBy - a.solvedBy);
+    const mine = D.profile.byCategory.find((x) => x.name === cat.name);
+    return `<section class="rail" aria-label="${esc(cat.name)}">
+      <div class="rail-h"><h2>${esc(cat.name)}</h2><span class="cnt" data-count>${list.length}</span>
+        <span class="you-prog"><span class="mini"><i style="width:${Math.round(mine.solved / mine.total * 100)}%"></i></span>You ${mine.solved}/${mine.total}</span>
+        <div class="rail-nav"><button class="btn btn-secondary btn-md btn-icon" type="button" data-rail="-1" aria-label="Scroll ${esc(cat.name)} left">${ic('chev-left')}</button><button class="btn btn-secondary btn-md btn-icon" type="button" data-rail="1" aria-label="Scroll ${esc(cat.name)} right">${ic('chev-right')}</button></div></div>
+      <div class="rail-track">${list.map((c) => ccard(c)).join('')}</div>
+    </section>`;
+  }).join('');
+  return `<div class="app">${hud('practice')}
+  <main class="practice">
+    <div class="pr-bar">
+      <h1 class="h-display">Practice</h1>
+      <div class="seg seg-lg" role="group" aria-label="Filter by difficulty" data-single data-filter-seg>
+        <button type="button" aria-pressed="true" data-f="all">All<span class="cnt">${total}</span></button>
+        ${['Easy', 'Medium', 'Hard'].map((d) => `<button type="button" aria-pressed="false" data-f="${d}">${pips(d)}${d}<span class="cnt">${ds[d].challenges}</span><span class="acc-n">${ds[d].acceptance}% acc.</span></button>`).join('')}
+      </div>
+      <label class="input" style="width:250px">${ic('search')}<input type="search" name="q-practice" placeholder="Search title or function" aria-label="Search challenges"></label>
+      <div class="pr-prog"><div style="display:grid;gap:6px"><span class="kicker">Your progress</span><div class="tp-bar"><i style="width:${Math.round(D.profile.solved / D.profile.total * 100)}%;background:var(--lime-tx)"></i></div></div><b>${D.profile.solved}<small>/${D.profile.total}</small></b></div>
+    </div>
+    <div class="rails" data-filter="all">
+      <p class="rails-note">${ic('info')}<span>Points for a first solve only: <b>Easy +10 · Medium +20 · Hard +30</b>. Solved marks show the ${solvedSet.size} solves this export can match to a title; the row totals count all ${D.profile.solved}.</span></p>
+      ${rails}
+    </div>
+  </main></div>`;
+}
+
+/* ---------- screen: focus (solo) ---------- */
+const TWO_SUM = {
+  desc: ['Given an array of integers <code>nums</code> and an integer <code>target</code>, return the indices of the two numbers that add up to <code>target</code>.', 'Exactly one valid pair exists, and you may not use the same element twice. Return the smaller index first.'],
+  ex: [['nums = [2, 7, 11, 15], target = 9', '[0, 1]'], ['nums = [3, 2, 4], target = 6', '[1, 2]']],
+  cons: '2 ≤ nums.length ≤ 10⁴ · −10⁹ ≤ nums[i] ≤ 10⁹',
+  code: 'function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}',
+  tests: [{ in: 'nums = [2, 7, 11, 15], target = 9', exp: '[0, 1]' }, { in: 'nums = [3, 2, 4], target = 6', exp: '[1, 2]' }, { hidden: true }, { hidden: true }]
+};
+function screenFocus() {
+  const c = chal('Two Sum');
+  const gain = PTS[c.difficulty], newScore = MY.score + gain;
+  const tNow = tierOf(MY.score), tNew = tierOf(newScore);
+  const prior = D.profile.recent.filter((r) => r.title === c.title).reverse();
+  const visible = c.tests - c.hidden;
+  const tests = TWO_SUM.tests.map((t, i) => t.hidden
+    ? `<li class="test" style="--i:${i}"><span class="t-ic">${ic('check')}</span><div class="wide"><span class="lbl">${ic('lock')}Hidden test ${i + 1}</span><span class="hid">Input hidden. Hidden tests report pass or fail only.</span></div><span class="chip chip-ok">Passed</span></li>`
+    : `<li class="test" style="--i:${i}"><span class="t-ic">${ic('check')}</span><div><span class="lbl">Test ${i + 1}</span><code>${esc(t.in)}</code></div><div><span class="lbl">Expected</span><code>${t.exp}</code></div><div><span class="lbl">Output</span><code>${t.exp}</code></div><span class="chip chip-ok">Passed</span></li>`).join('');
+  return `<div class="app focus solo">
+    <div class="fbar">
+      <div class="cap cap-left">
+        <button class="btn btn-ghost btn-icon" type="button" aria-label="Exit focus mode" data-tip="Exit focus" data-tip-pos="bottom">${ic('minimize')}</button>
+        <span class="vsep"></span>
+        <div class="cap-title"><b>${c.title}</b><span>${c.category}</span></div>
+        ${diffChip(c.difficulty)}
+      </div>
+      <div class="cap cap-hud">
+        <div class="hud-stat"><span class="lbl">First solve</span><b class="lime">+${gain}</b></div>
+        <span class="vsep"></span>
+        <button class="btn btn-ghost" type="button">${ic('bulb')}Hints 0/${c.hints}</button>
+        <span class="tip-wrap" tabindex="0" data-tip="No power-ups left" data-tip-pos="bottom"><button class="btn btn-secondary" type="button" disabled>${ic('skip')}Skip · ${D.profile.powerUps}</button></span>
+        <span class="vsep"></span>
+        <button class="btn btn-secondary" type="button">${ic('play')}Run</button>
+        <button class="btn btn-primary" type="button">${ic('send')}Submit</button>
+      </div>
+    </div>
+    <div class="ftoast">${toastHTML('ok', `Accepted · +${gain} pts`, `First solve of ${c.title}`)}</div>
+
+    <aside class="float brief" aria-label="Problem brief">
+      <div class="brief-h"><div class="utabs" role="tablist" data-single><button type="button" role="tab" aria-selected="true">${ic('book')}Brief</button><button type="button" role="tab" aria-selected="false">${ic('bulb')}Hints<span class="cnt">${c.hints}</span></button></div>
+        <button class="btn btn-ghost btn-icon btn-md" type="button" aria-label="Collapse brief">${ic('chev-left')}</button></div>
+      <div class="brief-b">
+        ${TWO_SUM.desc.map((p) => `<p>${p}</p>`).join('')}
+        <div class="ex">${TWO_SUM.ex.map(([i, o]) => `<span>Input</span>${esc(i)}<br><span>Output</span>${o}`).join('<br>')}</div>
+        <p style="font-size:13px;color:var(--tx3)">${TWO_SUM.cons}</p>
+        <div class="brief-meta"><span class="chip">${ic('eye')}${visible} visible tests</span><span class="chip">${ic('lock')}${c.hidden} hidden at Submit</span><span class="chip">${ic('bulb')}${c.hints} hints · 5 pts each</span><span class="chip">${ic('users')}Solved by ${c.solvedBy} · ${c.acceptance}%</span></div>
+      </div>
+    </aside>
+
+    <section class="float editor" aria-label="Code editor">
+      <div class="ed-h"><span class="ed-file">${ic('file')}${c.fn}.js</span><span>JavaScript</span><span class="ed-sp"></span><span class="chip chip-ok">${ic('check')}All examples pass</span><button class="btn btn-ghost btn-md" type="button">${ic('rotate')}Reset</button></div>
+      <div class="code">${codeLines(TWO_SUM.code, 4)}</div>
+    </section>
+
+    <section class="drawer" id="focusDrawer" aria-label="Test results">
+      <span class="grip" aria-hidden="true"></span>
+      <div class="drawer-h">
+        <span class="drawer-title">${ic('terminal')}Test results</span>
+        <span class="drawer-sum"><span class="ok">${c.tests} of ${c.tests} passed</span>· including ${c.hidden} hidden</span>
+        <div class="end"><span class="subtle" style="font-size:13px">Attempt ${prior.length + 1} · earlier: ${prior.map((p) => `${p.verdict.toLowerCase()} ${fdate(p.at)}`).join(', ')}</span>
+          <button class="btn btn-ghost btn-icon btn-md" type="button" aria-label="Collapse results">${ic('chev-down')}</button></div>
+      </div>
+      <div class="drawer-b">
+        <div class="verdict">
+          <div class="v-row"><span class="v-badge"><span class="ck">${ic('check')}</span>Accepted</span><span class="v-pts"><span data-count-to="${gain}">+${gain}</span><small>pts</small></span></div>
+          <p>First solve of a ${c.difficulty} challenge, so the full ${gain} points count. Solving it again later scores nothing.</p>
+          <dl class="deltas">
+            <div><dt>Score</dt><dd>${MY.score} → <b>${newScore}</b></dd></div>
+            <div><dt>Rank</dt><dd>#${MY.rank} → <b>#${rankFor(newScore)}</b>${rankFor(newScore).includes('–') ? ` <span class="subtle">tie on ${newScore}</span>` : ''}</dd></div>
+            <div><dt>Tier · proposal</dt><dd>${tNow.name} → <b>${tNew.name}</b></dd></div>
+          </dl>
+        </div>
+        <ol class="tests">${tests}</ol>
+      </div>
+    </section>
+  </div>`;
+}
+
+/* ---------- screen: live game room ---------- */
+const LCP = {
+  desc: 'Given an array of strings, return the longest prefix shared by all of them, or an empty string if there is none.',
+  ex: [['strs = ["flower", "flow", "flight"]', '"fl"'], ['strs = ["dog", "racecar", "car"]', '""']],
+  code: 'function longestCommonPrefix(strs) {\n  if (!strs.length) return "";\n  let prefix = strs[0];\n  for (const s of strs) {\n    while (!s.startsWith(prefix)) {\n      prefix = prefix.slice(0, -1);\n    }\n  }\n  return prefix;\n}'
+};
+function screenLive() {
+  const room = D.rooms.waiting.find((r) => r.rounds.includes('Longest Common Prefix')) || D.rooms.waiting[0];
+  const c = chal(room.rounds[0]);
+  const players = [...room.players, ME];
+  const ST = ['solved', 'pending', 'failed'];
+  const statusOf = (p, i) => (p === ME ? 'pending' : ST[i % 3]);
+  const chip = (s) => s === 'solved' ? `<span class="st solved">${ic('check')}Solved</span>`
+    : s === 'failed' ? `<span class="st failed">${ic('x')}Failed</span>`
+    : `<span class="st pending"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Solving</span>`;
+  const solver = players.find((p, i) => statusOf(p, i) === 'solved');
+  const left = 47, total = 120;
+  return `<div class="app focus live">
+    <div class="fbar">
+      <div class="cap cap-left">
+        <button class="btn btn-ghost btn-icon" type="button" aria-label="Leave room" data-tip="Leave room" data-tip-pos="bottom">${ic('logout')}</button>
+        <span class="vsep"></span>
+        <div class="cap-title"><b>${esc(room.name)}</b><span>Round 1 of ${room.rounds.length} · ${esc(c.title)}</span></div>
+        ${diffChip(c.difficulty)}
+      </div>
+      <div class="cap cap-hud">
+        ${ring(left, total, 44, true)}
+        <div class="hud-stat"><span class="lbl">Round ends in</span><b>0:${left}</b></div>
+        <span class="vsep"></span>
+        <span class="tip-wrap" tabindex="0" data-tip="Extra time adds 30 s. You have ${D.profile.powerUps} power-ups." data-tip-pos="bottom"><button class="btn btn-secondary" type="button" disabled>${ic('timer')}+30 s · ${D.profile.powerUps} left</button></span>
+        <span class="vsep"></span>
+        <button class="btn btn-secondary" type="button">${ic('play')}Run</button>
+        <button class="btn btn-primary" type="button">${ic('send')}Submit</button>
+      </div>
+    </div>
+
+    <aside class="float brief" aria-label="Problem brief">
+      <div class="brief-h"><div class="utabs" role="tablist"><button type="button" role="tab" aria-selected="true">${ic('book')}Brief</button></div>
+        <button class="btn btn-ghost btn-icon btn-md" type="button" aria-label="Collapse brief">${ic('chev-left')}</button></div>
+      <div class="brief-b">
+        <h3>${esc(c.title)}</h3>
+        <p>${LCP.desc}</p>
+        <div class="ex">${LCP.ex.map(([i, o]) => `<span>Input</span>${esc(i)}<br><span>Output</span>${esc(o)}`).join('<br>')}</div>
+        <div class="brief-meta"><span class="chip">${ic('eye')}${c.tests - c.hidden} visible tests</span><span class="chip">${ic('lock')}${c.hidden} hidden at Submit</span><span class="chip">${ic('users')}Solved by ${c.solvedBy} · ${c.acceptance}%</span></div>
+      </div>
+    </aside>
+
+    <aside class="float timer-card" aria-label="Round timer">
+      ${ring(left, total, 112)}
+      <div class="tc-b"><span class="kicker">Round 1 of ${room.rounds.length} · ${total} s</span>
+        <b>${left} s left</b>
+        <p>The ring turns amber at 30 s and red at 10 s. Extra time would add 30 s; you have ${D.profile.powerUps} power-ups.</p>
+        <span class="chip chip-ok">${ic('crown')}First to solve: ${esc(solver)}</span></div>
+    </aside>
+
+    <section class="float editor" aria-label="Code editor">
+      <div class="ed-h"><span class="ed-file">${ic('file')}${c.fn}.js</span><span>JavaScript</span><span class="ed-sp"></span><span class="chip chip-ok">${ic('check')}All examples pass</span></div>
+      <div class="code">${codeLines(LCP.code, 8)}</div>
+    </section>
+
+    <aside class="float opps" aria-label="Players this round">
+      <div class="opps-h"><span class="kicker">Round 1 · players</span><span class="subtle" style="font:600 12.5px/1 var(--f-mono)">${players.length}/5</span></div>
+      <ul style="display:grid;gap:8px">${players.map((p, i) => { const s = statusOf(p, i); return `<li class="opp ${p === ME ? 'me' : ''}">${av(p, 36)}<div style="min-width:0"><div class="nm">${p === ME ? 'You' : esc(p)}</div><div class="sub">${p === room.host ? 'Host · ' : ''}${s === 'solved' ? 1 : 0} solved</div></div>${chip(s)}</li>`; }).join('')}
+        <li class="opp open"><span class="av empty" style="--s:36px">${ic('plus')}</span><div><div class="nm subtle">Open seat</div><div class="sub">Rooms hold 5 players</div></div></li></ul>
+      <p class="opps-foot">The round goes to the <b>fastest correct submit</b>. Final standings: most rounds solved, then the best finishing places.</p>
+    </aside>
+
+    <section class="drawer collapsed" aria-label="Test results">
+      <span class="grip" aria-hidden="true"></span>
+      <div class="drawer-h"><span class="drawer-title">${ic('terminal')}Test results</span>
+        <span class="drawer-sum"><span class="ok">All examples pass</span>· ${c.tests - c.hidden} of ${c.tests - c.hidden} visible · Submit grades against every test, including hidden ones</span>
+        <div class="end"><button class="btn btn-ghost btn-icon btn-md" type="button" aria-label="Expand results">${ic('chev-up')}</button></div></div>
+    </section>
+    <div class="mtoast">${toastHTML('info', `${esc(solver)} submitted a solution`, '')}</div>
+  </div>`;
+}
+
+/* ---------- screen: ladder ---------- */
+function screenLadder() {
+  const top3 = LB.slice(0, 3), order = [top3[1], top3[0], top3[2]];
+  const t = tierOf(MY.score), nextT = TIERS[TIERS.indexOf(t) - 1];
+  const pct = Math.round((MY.score - t.min) / (nextT.min - t.min) * 100);
+  const ahead = LB.find((r) => r.rank === MY.rank - 1);
+  return `<div class="app">${hud('ladder')}
+  <main class="ladder">
+    <section class="panel podium" aria-labelledby="lad-h">
+      <div class="panel-h"><div><span class="kicker">Global ladder · ${LB.length} players</span><h1 class="h-display" id="lad-h" style="margin-top:8px;font-size:26px">Top of the ladder</h1></div>
+        <div class="seg seg-sm" role="group" aria-label="Podium view" data-single data-pod><button type="button" aria-pressed="true" data-v="podium">Podium</button><button type="button" aria-pressed="false" data-v="race">Race</button></div></div>
+      <div class="pod-layers">
+        <div class="pod-layer" data-layer="podium"><div class="plinths">${order.map((r) => `<div class="pl p${r.rank}">${av(r.username, r.rank === 1 ? 60 : 50)}<div class="nm">${esc(r.username)}</div><div class="sc">${r.score}<small>PTS</small></div><div class="mt">${r.solved} solved · ${r.accuracy}% accuracy</div><div class="block">${r.rank}</div></div>`).join('')}</div></div>
+        <div class="pod-layer off" data-layer="race"><div class="chart" id="c-lad-race" style="position:absolute;inset:0 0 14px" role="img" aria-label="Top 6 players, cumulative points over time"></div></div>
+      </div>
+    </section>
+
+    <section class="panel dist" aria-labelledby="dist-h">
+      <div class="panel-h"><h2 class="h-panel" id="dist-h">Score spread</h2><span class="prop">Tier bands: proposal</span></div>
+      <div class="chart" id="c-lad-dist" role="img" aria-label="Score distribution with tier bands"></div>
+    </section>
+
+    <section class="panel mypos" aria-label="Your position">
+      <div class="panel-h"><span class="kicker">Your position</span><span class="tier">${emblem(t.level, 18)}${t.name}</span></div>
+      <div class="spot-main"><div class="big-rank">#${MY.rank}<small>of ${LB.length}</small></div><div class="score-big" style="margin-bottom:4px">${MY.score}<small>PTS</small></div></div>
+      <div class="tp"><div class="tp-bar"><i style="width:${pct}%"></i></div><div class="tp-lbl"><span>Next: ${esc(ahead.username)} at ${ahead.score}</span><span><b>${nextT.min - MY.score} pts</b> to ${nextT.name}</span></div></div>
+      <ul class="moves">${['Easy', 'Medium', 'Hard'].map((d) => `<li><span>${d} first solve, +${PTS[d]}</span><b>#${rankFor(MY.score + PTS[d])}</b></li>`).join('')}</ul>
+    </section>
+
+    <section class="panel rungs" aria-labelledby="rung-h">
+      <div class="rungs-h"><h2 class="h-panel" id="rung-h">Tiers by score band</h2><span class="prop">Tier names and score bands are a proposal</span></div>
+      ${TIERS.map((tt) => { const ps = LB.filter((r) => tierOf(r.score) === tt); return `<div class="rung ${tt === t ? 'me-tier' : ''}"><div class="rung-l">${emblem(tt.level, 30)}<div><b>${tt.name}</b><span>${tt.band} · ${ps.length} players</span></div></div>
+        <div class="rung-p">${ps.map((r) => `<span class="pc ${r.username === ME ? 'me' : ''}"><span class="r">${r.rank}</span>${esc(r.username)}${r.username === ME ? ' · you' : ''}<span class="s">${r.score}</span></span>`).join('')}</div></div>`; }).join('')}
+    </section>
+  </main></div>`;
+}
+
+/* ---------- screen: profile ---------- */
+const BADGES = [
+  { name: 'First Solve', icon: 'flag', rule: () => '1 solve' },
+  { name: 'Problem Solver', icon: 'puzzle', rule: () => '10 solves' },
+  { name: 'Algorithm Ace', icon: 'cpu', rule: (P) => `${P.solved} of 25 solves` },
+  { name: 'Hard Hitter', icon: 'mountain', rule: () => 'Solve a Hard' },
+  { name: 'Clean Coder', icon: 'code', rule: () => '5 first-try solves' },
+  { name: 'Battle Winner', icon: 'medal', rule: () => 'Win a battle' }
+];
+function screenProfile() {
+  const P = D.profile, t = tierOf(P.score);
+  const earned = new Set(P.badges);
+  const cal = P.calendar, days = Object.keys(cal).sort();
+  let best = 0, run = 0, prev = null;
+  days.forEach((d) => { const cur = toDate(d); run = prev && (cur - prev) === 86400000 ? run + 1 : 1; best = Math.max(best, run); prev = cur; });
+  const busiest = days.reduce((a, d) => (cal[d] > cal[a] ? d : a), days[0]);
+  return `<div class="app">${hud('profile')}
+  <main class="profile">
+    <aside class="panel pcard" aria-label="Player card">
+      <div class="pc-top">${av(ME, 84)}<div><h1>${esc(ME)}</h1><p>Joined ${fdateY(P.joined)}</p>
+        <div class="row"><span class="rank-badge">${emblem(t.level, 18)}#${P.rank}</span><span class="chip chip-violet">${t.name} · proposal</span></div></div></div>
+      <dl class="pstats">
+        <div><dt>Score</dt><dd>${P.score}<small>pts</small></dd></div>
+        <div><dt>Solved</dt><dd>${P.solved}<small>/ ${P.total}</small></dd></div>
+        <div><dt>Accuracy</dt><dd>${P.accuracy}<small>%</small></dd></div>
+        <div><dt>Power-ups</dt><dd>${P.powerUps}<small>left</small></dd></div>
+      </dl>
+      <span class="kicker">Badges · ${P.badges.length} of ${BADGES.length}</span>
+      <ul class="badges">${BADGES.map((b) => earned.has(b.name)
+        ? `<li class="badge"><span class="b-ic">${ic(b.icon)}</span><b>${b.name}</b><span>Earned</span></li>`
+        : `<li class="badge locked"><span class="b-ic">${ic('lock')}</span><b>${b.name}</b><span>${b.rule(P)}</span></li>`).join('')}</ul>
+      <span class="kicker">Recent submissions</span>
+      <ul class="subs">${P.recent.slice(0, 3).map((r) => `<li><span class="t">${esc(r.title)}</span><span class="m">${r.difficulty} · ${ago(r.at)} · ${r.runtime} ms</span><span class="chip ${r.verdict === 'Accepted' ? 'chip-ok' : 'chip-bad'}">${r.verdict === 'Accepted' ? ic('check') : ic('x')}${r.verdict}</span></li>`).join('')}</ul>
+    </aside>
+    <section class="panel ppanel" aria-labelledby="pr-radar-h">
+      <div class="panel-h"><h2 class="h-panel" id="pr-radar-h">Skill radar</h2><span class="subtle" style="font-size:12.5px">% of each category solved</span></div>
+      <div class="chart" id="c-pr-radar" role="img" aria-label="Share of challenges solved per category"></div>
+    </section>
+    <div class="stack2">
+      <section class="panel ppanel" aria-labelledby="pr-g-h">
+        <div class="panel-h"><h2 class="h-panel" id="pr-g-h">By difficulty</h2><span class="subtle" style="font-size:12.5px">solved / total</span></div>
+        <div class="chart" id="c-pr-gauge" role="img" aria-label="Solved per difficulty"></div>
+      </section>
+      <section class="panel ppanel" aria-labelledby="pr-b-h">
+        <div class="panel-h"><h2 class="h-panel" id="pr-b-h">Battle record</h2><span class="subtle" style="font-size:12.5px">${myRooms.length} battles · ${myRoundWins} round wins</span></div>
+        <div class="chart" id="c-pr-battle" role="img" aria-label="Rounds won per battle"></div>
+      </section>
+    </div>
+    <section class="panel ppanel" aria-labelledby="pr-s-h">
+      <div class="panel-h"><h2 class="h-panel" id="pr-s-h">Score progression</h2><span class="subtle" style="font-size:12.5px">first-solve points</span></div>
+      <div class="chart" id="c-pr-score" role="img" aria-label="Cumulative points over time"></div>
+      <p class="foot">The line sums first-solve points (${P.scoreHistory[P.scoreHistory.length - 1][1]}). Your score is ${P.score} after hint spend (5 pts per hint).</p>
+    </section>
+    <section class="panel ppanel" aria-labelledby="pr-c-h">
+      <div class="panel-h"><h2 class="h-panel" id="pr-c-h">Activity</h2><span class="subtle" style="font-size:12.5px">${fdate(days[0])} to ${fdate(days[days.length - 1])}</span></div>
+      <dl class="cal-stats"><div><dt>Active days</dt><dd>${days.length}</dd></div><div><dt>Best streak</dt><dd>${best}<small>days</small></dd></div><div><dt>Busiest day</dt><dd>${cal[busiest]}<small>${fdate(busiest)}</small></dd></div></dl>
+      <div class="chart" id="c-pr-cal" role="img" aria-label="Activity calendar"></div>
+    </section>
+  </main></div>`;
+}
+
+/* ---------- design system ---------- */
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const rpill = (r, na) => na ? `<span class="ratio na">${na}</span>` : `<span class="ratio ${r >= 4.5 ? 'pass' : 'fail'}">${r.toFixed(1)} ${r >= 4.5 ? 'AA' : 'fail'}</span>`;
+const SURF = ['bg', 's1', 's2', 's3'];
+const TEXTS = ['tx', 'tx2', 'tx3', 'lime-tx', 'violet-tx', 'teal-tx', 'amber-tx', 'red-tx'];
+const CODES = ['code-kw', 'code-str', 'code-num', 'code-com', 'code-fn'];
+const FILLS = { lime: 'on-lime', 'lime-hover': 'on-lime', violet: 'on-violet', 'violet-hover': 'on-violet', red: 'on-red', 'red-hover': 'on-red', inv: 'on-inv' };
+const SOFTS = { 'lime-soft': 'lime-tx', 'violet-soft': 'violet-tx', 'teal-soft': 'teal-tx', 'amber-soft': 'amber-tx', 'red-soft': 'red-tx' };
+const ROLE = {
+  bg: 'App canvas', s1: 'Panels, editor', s2: 'Raised, inputs', s3: 'Hover, tracks', line: 'Hairlines', line2: 'Control borders',
+  tx: 'Primary text', tx2: 'Secondary text', tx3: 'Labels, meta',
+  lime: 'Primary, Accepted', 'lime-hover': 'Primary hover', 'on-lime': 'Text on lime', 'lime-edge': 'Lime lip', 'lime-tx': 'Success text', 'lime-soft': 'Success tint',
+  violet: 'Live, you', 'violet-hover': 'Violet hover', 'on-violet': 'Text on violet', 'violet-edge': 'Violet lip', 'violet-tx': 'Violet text, focus', 'violet-soft': 'Violet tint',
+  'teal-tx': 'Easy', 'teal-soft': 'Easy tint', 'amber-tx': 'Medium, warn', 'amber-soft': 'Warn tint', red: 'Danger', 'red-hover': 'Danger hover', 'on-red': 'Text on red', 'red-edge': 'Red lip', 'red-tx': 'Hard, failed', 'red-soft': 'Failed tint',
+  inv: 'Active tab, tooltip', 'on-inv': 'Text on inverse',
+  'code-kw': 'Keywords', 'code-str': 'Strings', 'code-num': 'Numbers', 'code-com': 'Comments', 'code-fn': 'Identifiers'
+};
+const GROUPS = [
+  ['Surfaces and lines', ['bg', 's1', 's2', 's3', 'line', 'line2']],
+  ['Text', ['tx', 'tx2', 'tx3']],
+  ['Lime · success and the main action', ['lime', 'lime-hover', 'on-lime', 'lime-edge', 'lime-tx', 'lime-soft']],
+  ['Violet · live play, you, focus ring', ['violet', 'violet-hover', 'on-violet', 'violet-edge', 'violet-tx', 'violet-soft']],
+  ['Difficulty and status', ['teal-tx', 'teal-soft', 'amber-tx', 'amber-soft', 'red', 'red-hover', 'on-red', 'red-edge', 'red-tx', 'red-soft']],
+  ['Inverse and code', ['inv', 'on-inv', 'code-kw', 'code-str', 'code-num', 'code-com', 'code-fn']]
+];
+function measure(p, k) {
+  const minOver = (fg, bgs) => { let m = Infinity, at = ''; bgs.forEach((b) => { const r = ratio(p[fg], p[b]); if (r < m) { m = r; at = b; } }); return { r: m, at }; };
+  if (SURF.includes(k)) { const r = ratio(p.tx3, p[k]); return { meta: `tx3 on it`, r }; }
+  if (TEXTS.includes(k)) { const m = minOver(k, SURF); return { meta: `worst on ${m.at}`, r: m.r }; }
+  if (CODES.includes(k)) { const m = minOver(k, ['s1', 's2']); return { meta: `worst on ${m.at}`, r: m.r }; }
+  if (FILLS[k]) return { meta: `${FILLS[k]} on it`, r: ratio(p[FILLS[k]], p[k]) };
+  if (k.startsWith('on-')) { const fills = Object.keys(FILLS).filter((f) => FILLS[f] === k); const m = Math.min(...fills.map((f) => ratio(p[k], p[f]))); return { meta: `on ${fills[0]}${fills.length > 1 ? ' + hover' : ''}`, r: m }; }
+  if (SOFTS[k]) return { meta: `${SOFTS[k]} on it`, r: ratio(p[SOFTS[k]], p[k]) };
+  return { meta: `${ratio(p[k], p.s1).toFixed(1)}:1 vs s1`, na: 'no text' };
+}
+function pairsFor(p) {
+  const out = [];
+  TEXTS.forEach((f) => SURF.forEach((b) => out.push([f, b])));
+  CODES.forEach((f) => ['s1', 's2'].forEach((b) => out.push([f, b])));
+  Object.entries(SOFTS).forEach(([b, f]) => out.push([f, b]));
+  Object.entries(FILLS).forEach(([b, f]) => out.push([f, b]));
+  out.push(['violet', 'on-violet'], ['inv', 'on-inv']);
+  return out.map(([f, b]) => ({ f, b, r: ratio(p[f], p[b]) }));
+}
+function renderPalette() {
+  $('#palGrid').innerHTML = ['dark', 'light'].map((k) => {
+    const p = PALETTE[k], all = pairsFor(p), pass = all.filter((x) => x.r >= 4.5).length;
+    const groups = GROUPS.map(([title, keys]) => `<div class="pal-group"><h4>${title}</h4><div class="sw-list">${keys.map((key) => {
+      const m = measure(p, key);
+      const sample = SURF.includes(key) || key.startsWith('line') || key.endsWith('-edge') || SOFTS[key] ? '' : 'Aa';
+      const chipStyle = FILLS[key] ? `background:${p[key]};color:${p[FILLS[key]]}` : key.startsWith('on-') ? `background:${p[key]};color:${p[Object.keys(FILLS).find((f) => FILLS[f] === key)]}` : (TEXTS.includes(key) || CODES.includes(key)) ? `background:${p.s1};color:${p[key]}` : `background:${p[key]}`;
+      return `<div class="sw"><span class="sw-chip" style="${chipStyle}">${FILLS[key] || key.startsWith('on-') || TEXTS.includes(key) || CODES.includes(key) ? 'Aa' : sample}</span><div style="min-width:0"><div class="sw-name">${key} <span class="subtle" style="font-weight:500">· ${ROLE[key]}</span></div><div class="sw-meta">${p[key]} · ${m.meta}</div></div>${rpill(m.r, m.na)}</div>`;
+    }).join('')}</div></div>`).join('');
+    const mxRows = TEXTS.map((f) => `<tr><td class="k">${f}</td>${SURF.map((b) => { const r = ratio(p[f], p[b]); return `<td style="background:${p[b]};color:${p[f]}">${r.toFixed(1)}<small>${r >= 4.5 ? 'AA' : 'FAIL'}</small></td>`; }).join('')}</tr>`).join('');
+    const special = all.filter((x) => !(TEXTS.includes(x.f) && SURF.includes(x.b)));
+    return `<div class="pal" data-theme="${k}">
+      <div class="pal-head"><h3>${k === 'dark' ? ic('moon', 18) : ic('sun', 18)}${k === 'dark' ? 'Dark' : 'Light'}</h3><span class="ratio ${pass === all.length ? 'pass' : 'fail'}">${pass}/${all.length} text pairings pass AA</span></div>
+      ${groups}
+      <div class="pal-group"><h4>Text on every surface (contrast ratio)</h4><table class="cmx"><thead><tr><th></th>${SURF.map((b) => `<th>on ${b}</th>`).join('')}</tr></thead><tbody>${mxRows}</tbody></table></div>
+      <div class="pal-group"><h4>Paired text: code, tints, fills, badges</h4><div class="pair-list">${special.map((x) => `<div class="pair" style="background:${p[x.b]};color:${p[x.f]};border-color:${p.line}"><span>${x.f} on ${x.b}</span><span class="pr">${x.r.toFixed(1)} ${x.r >= 4.5 ? 'AA' : 'FAIL'}</span></div>`).join('')}</div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderType() {
+  const rows = [
+    ['display-xl', 'Unbounded 800 · 58/52 · −4.5%', `<span style="font:800 58px/1 var(--f-display);letter-spacing:-.045em">#${MY.rank} of ${LB.length}</span>`],
+    ['display', 'Unbounded 700 · 30/32 · −2.5%', '<span style="font:700 30px/1.08 var(--f-display);letter-spacing:-.025em">Join a live room</span>'],
+    ['heading', 'Unbounded 600 · 20/24 · −1.5%', '<span style="font:600 20px/1.2 var(--f-display);letter-spacing:-.015em">Dynamic Programming</span>'],
+    ['title', 'Geist 600 · 17/21 · −1%', '<span style="font:600 17px/1.25 var(--f-ui)">Longest Substring Without Repeats</span>'],
+    ['body', 'Geist 400 · 15/24', '<span style="font:400 15px/1.55 var(--f-ui);color:var(--tx2)">Return the indices of the two numbers that add up to target.</span>'],
+    ['small', 'Geist 500 · 13/18', '<span style="font:500 13px/1.4 var(--f-ui);color:var(--tx3)">Solved by 6 · 43% acceptance · 2 hidden tests</span>'],
+    ['label', 'Geist 600 · 11.5 · caps · +12%', '<span class="kicker">Live now · Your ladder spot</span>'],
+    ['mono', 'Geist Mono 400 · 14.5/25', '<span style="font:400 14.5px/25px var(--f-mono)"><span class="tok-kw">const</span> need = target - nums[i];</span>'],
+    ['numerals', 'Unbounded 700 · tabular', `<span style="font:700 26px/1 var(--f-display);font-variant-numeric:tabular-nums">${MY.score} · 0:47 · 43% · +20</span>`]
+  ];
+  $('#typeList').innerHTML = rows.map(([k, s, h]) => `<div class="type-row"><span class="k">${k}</span><div class="sample">${h}</div><span class="spec">${s}</span></div>`).join('');
+}
+
+function renderTokens() {
+  const rad = [[6, 'pips, counts'], [8, 'chips'], [10, 'small controls'], [12, 'controls'], [14, 'large controls'], [18, 'panels'], [24, 'avatar xl']];
+  const sp = [4, 8, 12, 16, 20, 24, 32, 40, 56];
+  $('#tokGrid').innerHTML = `
+    <div class="tok"><h3>Radius</h3><div class="rad-row">${rad.map(([r, l]) => `<div class="rad"><i style="border-radius:${r}px"></i>${r}<br><span class="subtle">${l}</span></div>`).join('')}</div>
+      <p>Controls sit at 12 to 14 px so they read as chunky keys; panels open up to 18 px; pills are not used.</p></div>
+    <div class="tok"><h3>Spacing</h3><div class="sp-list">${sp.map((s) => `<div class="sp"><span>${s}</span><i style="width:${s * 3}px"></i></div>`).join('')}</div>
+      <p>4 px base. Controls 44 px tall (52 hero, 40 dense); 20 to 24 px between panels.</p></div>
+    <div class="tok"><h3>Depth</h3><div class="elev"><div class="e0"><b>0 · canvas</b>bg, flat</div><div class="e1"><b>1 · panel</b>border + 1 px inner highlight</div><div class="e2"><b>2 · floating</b>focus-mode HUD, drawer</div><div class="e3"><b>3 · pressable</b>2 px lip, collapses on press</div></div>
+      <p>No glow, no blur, no gradients. Shadows only under floating focus-mode parts.</p></div>`;
+}
+
+function renderComponents() {
+  const states = ['Default', 'Hover', 'Focus-visible', 'Pressed', 'Disabled', 'Loading'];
+  const pin = { Hover: 'is-hover', 'Focus-visible': 'is-focus', Pressed: 'is-active' };
+  const rowsDef = [['Primary', 'btn-primary', 'send', 'Submit', 'Submitting…'], ['Secondary', 'btn-secondary', 'play', 'Run', 'Running…'], ['Tonal', 'btn-tonal', 'users', 'Join', 'Joining…']];
+  const sbtn = (v, icon, label, busy, st) => st === 'Disabled' ? `<button class="btn ${v}" type="button" disabled>${ic(icon)}${label}</button>`
+    : st === 'Loading' ? `<button class="btn ${v}" type="button" aria-busy="true" tabindex="-1"><span class="spin" aria-hidden="true"></span>${busy}</button>`
+    : `<button class="btn ${v} ${pin[st] || ''}" type="button" tabindex="-1">${ic(icon)}${label}</button>`;
+  const sample = (t) => chal(t);
+  const emblems = TIERS.map((tt) => `<div class="tier-tile">${emblem(tt.level, 30)}<b>${tt.name}</b><span>${tt.band}</span></div>`).join('');
+  $('#compGrid').innerHTML = `
+  <div class="comp wide">
+    <div class="comp-h"><h3>Buttons</h3><small>44 px default, 52 px hero, 40 px dense. The 2 px lip collapses on press. Try Run and Submit.</small></div>
+    <div class="row">
+      <button class="btn btn-secondary" type="button" id="demoRun">${ic('play')}Run</button>
+      <button class="btn btn-primary" type="button" id="demoSubmit">${ic('send')}Submit</button>
+      <button class="btn btn-violet" type="button">${ic('play')}Start game</button>
+      <button class="btn btn-tonal" type="button">${ic('users')}Join room</button>
+      <button class="btn btn-ghost" type="button" data-open-dlg>${ic('bulb')}Hint · 5 pts</button>
+      <button class="btn btn-danger" type="button">${ic('rotate')}Reset code</button>
+      <button class="btn btn-secondary btn-icon" type="button" aria-label="Exit focus" data-tip="Exit focus">${ic('minimize')}</button>
+      <button class="btn btn-primary btn-lg" type="button">${ic('zap')}Quick match</button>
+      <button class="btn btn-secondary btn-md" type="button">${ic('refresh')}Refresh</button>
+    </div>
+    <div class="state-grid"><span></span>${states.map((s) => `<span class="lbl">${s}</span>`).join('')}
+      ${rowsDef.map(([n, v, icn, l, b]) => `<span class="lbl">${n}</span>${states.map((s) => sbtn(v, icn, l, b, s)).join('')}`).join('')}
+    </div>
+  </div>
+
+  <div class="comp">
+    <div class="comp-h"><h3>Inputs</h3><small>Focus ring in violet; errors name the fix.</small></div>
+    <div class="inputs-grid">
+      <div class="field"><label for="in1">Search challenges</label><label class="input">${ic('search')}<input id="in1" type="search" placeholder="Title, function or category"></label><span class="help">Live: type or tab into it.</span></div>
+      <div class="field"><span class="flabel">Room name · pinned focus</span><div class="input is-focus"><input name="room-pinned" value="Friday bug hunt" aria-label="Room name, pinned focus" tabindex="-1"></div><span class="help">Shown to everyone in the lobby.</span></div>
+      <div class="field"><label for="in3">Room name · error</label><div class="input is-error"><input id="in3" value="" aria-invalid="true" aria-describedby="in3e"></div><span class="help err" id="in3e">${ic('alert')}Give the room a name.</span></div>
+      <div class="field"><label for="in4">Room name · disabled</label><div class="input is-disabled"><input id="in4" value="Friday bug hunt" disabled></div><span class="help">Locked while the room is being created.</span></div>
+    </div>
+  </div>
+
+  <div class="comp">
+    <div class="comp-h"><h3>Tabs</h3><small>Segmented for navigation and filters, underline inside panels.</small></div>
+    <div><span class="cap-lbl">HUD sections</span><div class="seg seg-hud" role="tablist" aria-label="Demo sections" data-single><button type="button" role="tab" aria-selected="true">${ic('swords')}Play<span class="cnt live">${D.rooms.waiting.length}</span></button><button type="button" role="tab" aria-selected="false">${ic('target')}Practice</button><button type="button" role="tab" aria-selected="false">${ic('trophy')}Ladder</button><button type="button" role="tab" aria-selected="false">${ic('user')}Profile</button></div></div>
+    <div><span class="cap-lbl">Filter with counts</span><div class="seg" role="group" aria-label="Demo difficulty filter" data-single><button type="button" aria-pressed="true">All<span class="cnt">${D.challenges.length}</span></button>${D.difficultyStats.map((d) => `<button type="button" aria-pressed="false">${pips(d.difficulty)}${d.difficulty}<span class="cnt">${d.challenges}</span></button>`).join('')}</div></div>
+    <div><span class="cap-lbl">Underline</span><div class="utabs-demo"><div class="utabs" role="tablist" aria-label="Demo brief tabs" data-single><button type="button" role="tab" aria-selected="true">${ic('book')}Brief</button><button type="button" role="tab" aria-selected="false">${ic('bulb')}Hints<span class="cnt">2</span></button><button type="button" role="tab" aria-selected="false">${ic('terminal')}Test results</button></div></div></div>
+  </div>
+
+  <div class="comp wide">
+    <div class="comp-h"><h3>Badges and chips</h3><small>Difficulty carries pips as well as colour, so it survives greyscale.</small></div>
+    <div class="row">${['Easy', 'Medium', 'Hard'].map(diffChip).join('')}<span class="vsep"></span>
+      <span class="chip chip-ok">${ic('check')}Accepted</span><span class="chip chip-bad">${ic('x')}Wrong answer</span><span class="chip"><span class="spin" style="width:12px;height:12px" aria-hidden="true"></span>Grading against all tests…</span><span class="chip chip-amber">Attempted</span><span class="vsep"></span>
+      <span class="st solved">${ic('check')}Solved</span><span class="st pending"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Solving</span><span class="st failed">${ic('x')}Failed</span><span class="vsep"></span>
+      <span class="rank-badge">${emblem(tierOf(MY.score).level, 20)}#${MY.rank}</span><span class="prop">Proposal</span></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px">
+      <div><span class="cap-lbl">Tier emblems · proposal</span><div class="tier-list">${emblems}</div></div>
+      <div><span class="cap-lbl">Achievement badges · demo_player</span><ul class="badges">${BADGES.map((b) => D.profile.badges.includes(b.name) ? `<li class="badge"><span class="b-ic">${ic(b.icon)}</span><b>${b.name}</b><span>Earned</span></li>` : `<li class="badge locked"><span class="b-ic">${ic('lock')}</span><b>${b.name}</b><span>${b.rule(D.profile)}</span></li>`).join('')}</ul></div>
+    </div>
+  </div>
+
+  <div class="comp wide">
+    <div class="comp-h"><h3>Challenge cards</h3><small>Lift 3 px on hover, the lip deepens; press settles it. Real challenges.</small></div>
+    <div class="card-specs">
+      <figure>${ccard(sample('Valid Palindrome'))}<figcaption>Default</figcaption></figure>
+      <figure>${ccard(sample('Daily Temperatures'), { extra: 'is-hover' })}<figcaption>Hover · pinned</figcaption></figure>
+      <figure>${ccard(sample('Binary Search'))}<figcaption>Solved</figcaption></figure>
+      <figure>${ccard(sample('Valid Parentheses'))}<figcaption>Attempted</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="comp">
+    <div class="comp-h"><h3>Countdown ring</h3><small>120 s rounds. Lime, then amber at 30 s, red at 10 s with a small tick.</small></div>
+    <div class="cd-demo">
+      <div id="cdDemo">${ring(120, 120, 128)}</div>
+      <div class="cd-ctl">
+        <button class="btn btn-primary btn-md" type="button" id="cdStart">${ic('play')}Start</button>
+        <button class="btn btn-secondary btn-md" type="button" id="cdExtra">${ic('timer')}+30 s extra time</button>
+        <button class="btn btn-ghost btn-md" type="button" id="cdReset">${ic('rotate')}Reset</button>
+      </div>
+      <div class="row" style="gap:16px">${ring(107, 120, 72)}${ring(24, 120, 72)}${ring(7, 120, 72)}</div>
+    </div>
+  </div>
+
+  <div class="comp">
+    <div class="comp-h"><h3>Toast, dialog, tooltip</h3><small>Copy matches the app's real messages.</small></div>
+    <div><span class="cap-lbl">Toasts · trigger one, it slides in bottom right</span><div class="row">
+      ${toastHTML('ok', 'Accepted · +20 pts', 'First solve of Two Sum')}
+      <button class="btn btn-secondary btn-md" type="button" data-toast="ok">Accepted</button>
+      <button class="btn btn-secondary btn-md" type="button" data-toast="info">Player submitted</button>
+      <button class="btn btn-secondary btn-md" type="button" data-toast="err">No power-ups</button></div></div>
+    <div><span class="cap-lbl">Dialog</span><button class="btn btn-ghost" type="button" data-open-dlg>${ic('bulb')}Reveal hint · 5 pts</button></div>
+    <div><span class="cap-lbl">Tooltips · hover or focus</span><div class="row">
+      <span class="pu-slot" tabindex="0" data-tip="Extra time: +30 s on the round timer. Uses 1 power-up.">${ic('timer')}</span>
+      <span class="pu-slot" tabindex="0" data-tip="Skip: swap to a random other challenge. Uses 1 power-up.">${ic('skip')}</span>
+      <span class="tip-wrap" tabindex="0" data-tip="Pass all examples with Run to unlock Submit"><button class="btn btn-primary" type="button" disabled>${ic('send')}Submit</button></span>
+      <span class="subtle" style="font-size:13px">Locked Submit explains itself, as in the app.</span>
+    </div></div>
+  </div>`;
+
+  $('#chartPrev').innerHTML = `<div class="chart-prev">
+    <div><span class="cap-lbl">Bar + line · attempts, accepted, acceptance by difficulty</span><div class="chart-box" id="c-ds-diff" role="img" aria-label="Attempts and acceptance by difficulty"></div></div>
+    <div><span class="cap-lbl">Stacked bar · challenges per category</span><div class="chart-box" id="c-ds-cat" role="img" aria-label="Challenges per category by difficulty"></div></div>
+    <div><span class="cap-lbl">Series roles</span><ul class="series-list" id="seriesList"></ul>
+      <p class="subtle" style="font-size:13px;line-height:1.5">Axis labels use tx3, which passes AA on every surface. Gridlines are dashed hairlines. Tooltips use the raised surface with a 1 px border and 12 px radius.</p></div>
+  </div>`;
+}
+
+/* ---------- ECharts: themes + options ---------- */
+function buildTheme(k) {
+  const p = PALETTE[k], c = CHART[k];
+  const ax = { axisLine: { show: true, lineStyle: { color: p.line2 } }, axisTick: { show: false }, axisLabel: { color: p.tx3, fontFamily: FONT, fontSize: 11 }, splitLine: { show: false }, splitArea: { show: false }, nameTextStyle: { color: p.tx3 } };
+  return {
+    color: [c.lime, c.violet, c.teal, c.amber, c.red, c.neutral],
+    backgroundColor: 'transparent',
+    textStyle: { fontFamily: FONT, color: p.tx2 },
+    title: { textStyle: { color: p.tx, fontFamily: FONT_D } },
+    legend: { textStyle: { color: p.tx2, fontFamily: FONT, fontSize: 12 }, icon: 'roundRect', itemWidth: 10, itemHeight: 10, itemGap: 14, inactiveColor: p.line2 },
+    tooltip: { backgroundColor: p.s2, borderColor: p.line2, borderWidth: 1, padding: [8, 12], textStyle: { color: p.tx, fontFamily: FONT, fontSize: 12.5 }, extraCssText: `border-radius:12px;box-shadow:0 14px 28px -14px ${FX[k].drop};`, axisPointer: { lineStyle: { color: p.line2 }, crossStyle: { color: p.line2 }, shadowStyle: { color: k === 'dark' ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.04)' } } },
+    categoryAxis: ax, timeAxis: ax,
+    valueAxis: Object.assign({}, ax, { axisLine: { show: false }, splitLine: { show: true, lineStyle: { color: p.line, type: [3, 4] } } }),
+    line: { symbol: 'circle', symbolSize: 6, lineStyle: { width: 2 } },
+    bar: { itemStyle: { borderRadius: [4, 4, 0, 0] } }
+  };
+}
+const isoOf = (v) => new Date(v).toISOString().slice(0, 10);
+
+function optDsDiff(k) {
+  const p = PALETTE[k], c = CHART[k], ds = D.difficultyStats;
+  return {
+    grid: { left: 40, right: 40, top: 38, bottom: 26 }, legend: { top: 6, left: 6 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    xAxis: { type: 'category', data: ds.map((d) => d.difficulty) },
+    yAxis: [{ type: 'value', splitNumber: 4 }, { type: 'value', max: 100, splitLine: { show: false }, axisLabel: { formatter: '{value}%' } }],
+    series: [
+      { name: 'Attempts', type: 'bar', data: ds.map((d) => d.attempts), itemStyle: { color: c.neutral }, barWidth: 22, barGap: '15%' },
+      { name: 'Accepted', type: 'bar', data: ds.map((d) => d.accepted), itemStyle: { color: c.lime }, barWidth: 22 },
+      { name: 'Acceptance', type: 'line', yAxisIndex: 1, data: ds.map((d) => d.acceptance), itemStyle: { color: c.violet }, lineStyle: { color: c.violet, width: 2 }, symbolSize: 8, label: { show: true, formatter: '{c}%', color: p.tx2, fontFamily: FONT, fontSize: 11, fontWeight: 600, position: 'right', distance: 8 } }
+    ]
+  };
+}
+function optDsCat(k) {
+  const p = PALETTE[k], c = CHART[k], cats = D.categories.map((x) => x.name);
+  const cnt = (d) => cats.map((n) => D.challenges.filter((ch) => ch.category === n && ch.difficulty === d).length);
+  return {
+    grid: { left: 132, right: 14, top: 38, bottom: 6 }, legend: { top: 6, left: 6 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    xAxis: { type: 'value', show: false }, yAxis: { type: 'category', data: cats, inverse: true, axisLine: { show: false } },
+    series: ['Easy', 'Medium', 'Hard'].map((d) => ({ name: d, type: 'bar', stack: 't', data: cnt(d), barWidth: 11, itemStyle: { color: { Easy: c.teal, Medium: c.amber, Hard: c.red }[d], borderRadius: 2, borderColor: p.bg, borderWidth: 1 } }))
+  };
+}
+let hubMode = 'daily';
+function optHubAct(k) {
+  const p = PALETTE[k], c = CHART[k];
+  if (hubMode === 'hourly') {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const data = []; D.hourly.forEach((row, d) => row.forEach((v, h) => data.push([h, d, v])));
+    const max = Math.max(...data.map((x) => x[2]));
+    return {
+      grid: { left: 38, right: 6, top: 6, bottom: 22 },
+      tooltip: { formatter: (x) => `<b>${days[x.value[1]]} ${String(x.value[0]).padStart(2, '0')}:00</b><br>${x.value[2]} submissions` },
+      xAxis: { type: 'category', data: [...Array(24).keys()].map((h) => String(h).padStart(2, '0')), axisLabel: { interval: 2 }, axisLine: { show: false } },
+      yAxis: { type: 'category', data: days, inverse: true, axisLine: { show: false } },
+      visualMap: { show: false, min: 0, max, inRange: { color: [c.heat0, c.violet] } },
+      series: [{ type: 'heatmap', data, itemStyle: { borderColor: p.s1, borderWidth: 2, borderRadius: 3 }, emphasis: { itemStyle: { borderColor: p.tx, borderWidth: 1 } } }]
+    };
+  }
+  const days = D.daily;
+  return {
+    grid: { left: 30, right: 8, top: 8, bottom: 22 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps) => { const d = days[ps[0].dataIndex]; return `<b>${fdate(d.date)}</b><br>${d.submissions} submissions<br>${d.accepted} accepted`; } },
+    xAxis: { type: 'category', data: days.map((d) => d.date), axisLabel: { formatter: (v) => fdate(v), interval: 14 } },
+    yAxis: { type: 'value', splitNumber: 2 },
+    series: [
+      { name: 'Submissions', type: 'bar', data: days.map((d) => d.submissions), barWidth: '62%', itemStyle: { color: c.neutral, borderRadius: [2, 2, 0, 0] }, emphasis: { itemStyle: { color: c.violet } } },
+      { name: 'Accepted', type: 'line', data: days.map((d) => d.accepted), symbol: 'none', lineStyle: { width: 2, color: c.lime }, itemStyle: { color: c.lime } }
+    ]
+  };
+}
+function optDist(k) {
+  const p = PALETTE[k], c = CHART[k];
+  const cats = ['0']; for (let lo = 0; lo < 475; lo += 25) cats.push(lo === 0 ? '1–24' : `${lo}–${lo + 24}`);
+  const bin = (s) => (s === 0 ? 0 : 1 + Math.floor(s / 25));
+  const counts = cats.map(() => 0); LB.forEach((r) => counts[bin(r.score)]++);
+  const mine = bin(MY.score);
+  const band = (name, a, b, i) => [{ name, xAxis: a, itemStyle: { color: i % 2 ? 'transparent' : c.band } }, { xAxis: b }];
+  const starts = { '1–24': 'Rookie', '75–99': 'Challenger', '150–174': 'Elite', '300–324': 'Apex' };
+  return {
+    grid: { left: 28, right: 8, top: 26, bottom: 40 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps) => `<b>${ps[0].name} pts</b><br>${ps[0].value} player${ps[0].value === 1 ? '' : 's'}<br><span style="color:${p.tx3}">${tierOf(ps[0].name === '0' ? 0 : Number(ps[0].name.split('–')[0])).name} tier</span>` },
+    xAxis: { type: 'category', data: cats, axisLabel: { interval: (i, v) => Boolean(starts[v]), formatter: (v) => `${v.split('–')[0]}\n{t|${starts[v] || ''}}`, rich: { t: { color: p.tx2, fontFamily: FONT, fontSize: 11, fontWeight: 600, padding: [3, 0, 0, 0] } } } },
+    yAxis: { type: 'value', minInterval: 1, splitNumber: 3 },
+    series: [{
+      type: 'bar', barWidth: '64%',
+      data: counts.map((v, i) => ({ value: v, itemStyle: { color: i === mine ? c.violet : c.neutral }, label: i === mine ? { show: true, position: 'top', formatter: 'You', color: p['violet-tx'], fontFamily: FONT, fontWeight: 600, fontSize: 11 } : undefined })),
+      markArea: { silent: true, label: { show: false }, data: [band('Rookie', '1–24', '50–74', 0), band('Challenger', '75–99', '125–149', 1), band('Elite', '150–174', '275–299', 0), band('Apex', '300–324', '450–474', 1)] }
+    }]
+  };
+}
+function optRace(k) {
+  return {
+    legend: { top: 0, left: 0, itemGap: 12, textStyle: { fontSize: 11.5 } },
+    grid: { left: 36, right: 10, top: 34, bottom: 22 },
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'time', axisLabel: { formatter: (v) => fdate(isoOf(v)), hideOverlap: true } },
+    yAxis: { type: 'value', splitNumber: 4 },
+    series: D.topHistory.map((h, i) => ({ name: h.username, type: 'line', step: 'end', symbol: 'none', data: h.points, lineStyle: { width: i === 0 ? 2.5 : 1.6 } }))
+  };
+}
+function optRadar(k) {
+  const p = PALETTE[k], c = CHART[k], cats = D.profile.byCategory;
+  return {
+    tooltip: { trigger: 'item', formatter: () => cats.map((x) => `${x.name}: <b>${x.solved}/${x.total}</b>`).join('<br>') },
+    radar: { indicator: cats.map((x) => ({ name: x.name, max: 100 })), radius: '64%', center: ['50%', '53%'], splitNumber: 4, axisName: { color: p.tx2, fontFamily: FONT, fontSize: 11, formatter: (v) => (v.length > 12 ? v.replace(' ', '\n') : v) }, splitLine: { lineStyle: { color: p.line } }, splitArea: { show: false }, axisLine: { lineStyle: { color: p.line } } },
+    series: [{ type: 'radar', data: [{ name: 'Solved %', value: cats.map((x) => Math.round(x.solved / x.total * 100)), areaStyle: { color: c.violet, opacity: 0.2 }, lineStyle: { color: c.violet, width: 2 }, itemStyle: { color: c.violet }, symbolSize: 5 }] }]
+  };
+}
+function optGauge(k) {
+  const p = PALETTE[k], c = CHART[k], col = { Easy: c.teal, Medium: c.amber, Hard: c.red };
+  return {
+    tooltip: { formatter: (x) => `${x.name}: ${x.data.solved}/${x.data.total} solved` },
+    series: D.profile.byDifficulty.map((d, i) => ({
+      type: 'gauge', center: [`${17 + 33 * i}%`, '60%'], radius: '78%', startAngle: 220, endAngle: -40, min: 0, max: 100,
+      progress: { show: true, width: 9, roundCap: true, itemStyle: { color: col[d.difficulty] } },
+      axisLine: { roundCap: true, lineStyle: { width: 9, color: [[1, p.s3]] } },
+      pointer: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false }, anchor: { show: false },
+      title: { show: true, offsetCenter: [0, '72%'], color: p.tx2, fontFamily: FONT, fontSize: 12, fontWeight: 600 },
+      detail: { offsetCenter: [0, '2%'], formatter: () => `{a|${d.solved}}{b|/${d.total}}`, rich: { a: { fontFamily: FONT_D, fontWeight: 700, fontSize: 20, color: p.tx }, b: { fontFamily: FONT, fontSize: 12, color: p.tx3, padding: [4, 0, 0, 2] } } },
+      data: [{ value: Math.round(d.solved / d.total * 100), name: d.difficulty, solved: d.solved, total: d.total }]
+    }))
+  };
+}
+function optBattle(k) {
+  const p = PALETTE[k], c = CHART[k], rows = myRooms.slice().reverse();
+  const count = (fn) => rows.map((r) => r.rounds.filter(fn).length);
+  return {
+    legend: { top: 0, left: 0, itemGap: 12, textStyle: { fontSize: 11.5 } },
+    grid: { left: 128, right: 10, top: 28, bottom: 4 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps) => { const r = rows[ps[0].dataIndex]; return `<b>${esc(r.name)}</b> · ${fdate(r.date)}<br>` + ps.map((x) => `${x.marker}${x.seriesName}: ${x.value}`).join('<br>'); } },
+    xAxis: { type: 'value', show: false, max: 3 },
+    yAxis: { type: 'category', data: rows.map((r) => r.name), axisLine: { show: false }, axisLabel: { width: 118, overflow: 'truncate', color: p.tx2 } },
+    series: [
+      { name: 'Won by you', type: 'bar', stack: 'r', barWidth: 12, data: count((x) => x.winner === ME), itemStyle: { color: c.lime, borderRadius: 2 } },
+      { name: 'Won by others', type: 'bar', stack: 'r', barWidth: 12, data: count((x) => x.winner && x.winner !== ME), itemStyle: { color: c.neutral, borderRadius: 2 } },
+      { name: 'No winner', type: 'bar', stack: 'r', barWidth: 12, data: count((x) => !x.winner), itemStyle: { color: 'transparent', borderColor: p.tx3, borderType: 'dashed', borderWidth: 1, borderRadius: 2 } }
+    ]
+  };
+}
+function optScore(k) {
+  const p = PALETTE[k], c = CHART[k], P = D.profile;
+  return {
+    grid: { left: 38, right: 14, top: 22, bottom: 24 },
+    tooltip: { trigger: 'axis', formatter: (ps) => `<b>${fdate(isoOf(ps[0].value[0]))}</b><br>${ps[0].value[1]} points earned` },
+    xAxis: { type: 'time', axisLabel: { formatter: (v) => fdate(isoOf(v)), hideOverlap: true } },
+    yAxis: { type: 'value', min: 0, splitNumber: 4 },
+    series: [{ name: 'Points earned', type: 'line', step: 'end', data: P.scoreHistory, symbol: 'circle', symbolSize: 5, lineStyle: { width: 2, color: c.lime }, itemStyle: { color: c.lime }, areaStyle: { color: c.lime, opacity: 0.08 },
+      markLine: { symbol: 'none', silent: true, lineStyle: { color: c.violet, type: 'dashed', width: 1.5 }, label: { formatter: `Score now ${P.score}`, color: p['violet-tx'], position: 'insideStartTop', fontFamily: FONT, fontSize: 11, fontWeight: 600 }, data: [{ yAxis: P.score }] } }]
+  };
+}
+function optCal(k) {
+  const p = PALETTE[k], c = CHART[k];
+  return {
+    tooltip: { formatter: (x) => `${fdate(x.value[0])}: <b>${x.value[1]}</b>` },
+    visualMap: { show: false, type: 'piecewise', pieces: [{ min: 1, max: 1, color: c.cal[0] }, { min: 2, max: 2, color: c.cal[1] }, { min: 3, max: 3, color: c.cal[2] }, { min: 4, color: c.cal[3] }] },
+    calendar: { range: ['2026-08-03', '2026-11-09'], top: 26, left: 26, right: 6, bottom: 6, cellSize: ['auto', 'auto'], orient: 'horizontal', splitLine: { show: false }, itemStyle: { color: p.s2, borderColor: p.s1, borderWidth: 3 },
+      dayLabel: { firstDay: 1, nameMap: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], color: p.tx3, fontFamily: FONT, fontSize: 10.5 }, monthLabel: { color: p.tx3, fontFamily: FONT, fontSize: 11 }, yearLabel: { show: false } },
+    series: [{ type: 'heatmap', coordinateSystem: 'calendar', data: Object.entries(D.profile.calendar) }]
+  };
+}
+const CHARTS = { 'c-ds-diff': optDsDiff, 'c-ds-cat': optDsCat, 'c-hub-act': optHubAct, 'c-lad-dist': optDist, 'c-lad-race': optRace, 'c-pr-radar': optRadar, 'c-pr-gauge': optGauge, 'c-pr-battle': optBattle, 'c-pr-score': optScore, 'c-pr-cal': optCal };
+function renderSeries(k) {
+  const c = CHART[k];
+  $('#seriesList').innerHTML = [[c.lime, 'Lime', 'accepted, your wins'], [c.violet, 'Violet', 'you, live, highlight'], [c.teal, 'Teal', 'Easy'], [c.amber, 'Amber', 'Medium'], [c.red, 'Red', 'Hard, failed'], [c.neutral, 'Neutral', 'everyone else']]
+    .map(([col, n, r]) => `<li><i style="background:${col}"></i><span><b>${n}</b> · ${r}</span></li>`).join('');
+}
+function renderCharts() {
+  const k = theme();
+  renderSeries(k);
+  if (!window.echarts) { Object.keys(CHARTS).forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = '<p class="subtle" style="padding:12px;font-size:13px">ECharts did not load (offline?).</p>'; }); return; }
+  Object.entries(CHARTS).forEach(([id, fn]) => {
+    const el = document.getElementById(id); if (!el) return;
+    const old = echarts.getInstanceByDom(el); if (old) old.dispose();
+    echarts.init(el, 'arena-' + k).setOption(fn(k));
+  });
+}
+
+/* ---------- screens list ---------- */
+const N = (kind, text) => [kind, text];
+const SCREENS = [
+  { id: 's-hub', n: '2.1', title: 'Battle hub', html: screenHub,
+    desc: `Home, signed in as ${ME}. Live rooms lead: the ${D.rooms.waiting.length} real waiting rooms with seats, rounds and how long each has waited. Quick match is the one lime action on the page. The right rail holds your ladder spot and the last battles with round winners. The activity panel switches between the 90-day trend and a weekday-by-hour heatmap that shows when opponents are around.`,
+    notes: [N('real', '<b>Real</b> waiting rooms, battles, ranks, 90-day activity'), N('prop', 'Proposal: quick match'), N('prop', 'Proposal: recommended next'), N('prop', 'Proposal: tiers')] },
+  { id: 's-practice', n: '2.2', title: 'Practice rails', html: screenPractice,
+    desc: `All ${D.challenges.length} challenges, one rail per category, largest first. The difficulty filter works (try it) and the arrow buttons scroll each rail; the page scrolls inside the frame. Each card carries what decides a pick: points on offer, acceptance, solved-by, and how many hidden tests wait at Submit.`,
+    notes: [N('real', '<b>Real</b> categories, difficulty, acceptance, solved-by, hidden tests'), N('real', `Solved marks: ${solvedSet.size} of ${D.profile.solved} solves matched to a title`)] },
+  { id: 's-focus', n: '2.3', title: 'Focus workspace · solo', html: screenFocus,
+    desc: 'Two Sum at the moment of an accepted submit. No HUD bar and no navigation: the brief floats left, the editor fills the canvas, and the drawer slides up with the verdict, 2 visible and 2 hidden test results, and what the 20 points changed. Replay the moment with the button.',
+    notes: [N('real', '<b>Real</b> statement and tests from the seed; Run unlocks Submit'), N('real', `Derived: ${MY.score} + 20 = ${MY.score + 20}, rank #${rankFor(MY.score + 20)} (tie)`), N('prop', 'Proposal: tier change')],
+    tools: '<div class="screen-tools"><button class="btn btn-secondary btn-md" type="button" id="replay">' + '%REPLAY%' + 'Replay verdict</button></div>' },
+  { id: 's-live', n: '2.4', title: 'Live game room', html: screenLive,
+    desc: 'The same focus canvas during a multiplayer round. The countdown ring owns the HUD, extra time sits beside it (greyed: demo_player has no power-ups), and the right column shows each player\'s state for this round: solving, solved or failed, the three states the game tracks.',
+    notes: [N('real', '<b>Real</b> room "Newbies welcome: Easy only" and its 3 players, plus you'), N('real', '120 s rounds · 5 seats · "submitted a solution" toast'), N('prop', 'Illustrative: 0:47 left and the player states')] },
+  { id: 's-ladder', n: '2.5', title: 'Ladder', html: screenLadder,
+    desc: `The global leaderboard as a ladder. The podium holds the top 3 (switch to Race for the top 6 over time), the histogram shows where the ${LB.length} players sit, and the rungs group everyone by score band with you highlighted. Your panel shows what each kind of first solve would do to your rank.`,
+    notes: [N('real', `<b>Real</b> ${LB.length} players, scores, ranks, accuracy`), N('real', 'Race lines: cumulative first-solve points, before hint spend'), N('prop', 'Proposal: tier names and bands')] },
+  { id: 's-profile', n: '2.6', title: 'Profile', html: screenProfile,
+    desc: 'A player card plus the charts that explain it: skill radar by category, one gauge per difficulty, battle record, score progression and the activity calendar. Locked badges say what unlocks them.',
+    notes: [N('real', '<b>Real</b> profile, badges, history, battles'), N('real', 'Badge criteria as in the seed script'), N('prop', 'Proposal: tier label')] }
+];
+function renderScreens() {
+  $('#screenList').innerHTML = SCREENS.map((s) => `<figure class="screen" id="${s.id}">
+    <figcaption class="screen-cap"><div><h3><span class="idx">${s.n}</span>${s.title}</h3><p>${s.desc}</p>${(s.tools || '').replace('%REPLAY%', ic('rotate'))}</div>
+      <div class="notes">${s.notes.map(([k, t]) => `<span class="note ${k}">${k === 'prop' ? '' : ''}${t}</span>`).join('')}</div></figcaption>
+    <div class="frame-wrap" aria-label="Mockup at 1440 by 900: ${s.title}"><div class="frame">${s.html()}</div></div>
+  </figure>`).join('');
+}
+
+/* ---------- frame scaling ---------- */
+function fitFrames() {
+  $$('.frame-wrap').forEach((w) => { const s = w.clientWidth / 1440; w.firstElementChild.style.transform = `scale(${s})`; w.style.height = `${Math.round(900 * s)}px`; });
+}
+
+/* ---------- interactions ---------- */
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('cdb-arena-theme', t); } catch (e) {}
+  $$('#themeSeg [data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === t)));
+  renderCharts();
+}
+function toast(kind, title, sub) {
+  const box = $('#toasts'); const tmp = document.createElement('div'); tmp.innerHTML = toastHTML(kind, title, sub);
+  const t = tmp.firstElementChild; box.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); t.addEventListener('animationend', () => t.remove(), { once: true }); setTimeout(() => t.remove(), 400); }, 3200);
+}
+const TOASTS = { ok: ['ok', 'Accepted · +20 pts', 'First solve of Two Sum'], info: ['info', 'pooja.dev submitted a solution', ''], err: ['err', 'No power-ups left', 'Extra time and skip share one pool.'] };
+function busy(btn, label, ms) {
+  const html = btn.innerHTML; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = `<span class="spin" aria-hidden="true"></span>${label}`;
+  return new Promise((res) => setTimeout(() => { btn.removeAttribute('aria-busy'); btn.innerHTML = html; res(html); }, ms));
+}
+function replayDrawer() {
+  const d = $('#focusDrawer'); if (!d) return;
+  d.classList.remove('play'); void d.offsetWidth; d.classList.add('play');
+  const n = d.querySelector('[data-count-to]'), to = Number(n.dataset.countTo), t0 = performance.now() + 300;
+  const step = (now) => { const k = Math.min(1, Math.max(0, (now - t0) / 600)); n.textContent = '+' + Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/* countdown demo */
+const cdState = { left: 120, total: 120, timer: null };
+function drawCd() {
+  const host = $('#cdDemo'); const prev = host.querySelector('.cd');
+  const st = cdState.left <= 10 ? 'danger' : cdState.left <= 30 ? 'warn' : 'ok';
+  prev.dataset.state = st;
+  prev.querySelector('.bar').setAttribute('stroke-dashoffset', (100 - (cdState.left / cdState.total) * 100).toFixed(2));
+  const mm = Math.floor(cdState.left / 60) + ':' + String(cdState.left % 60).padStart(2, '0');
+  prev.querySelector('.cd-l b').textContent = mm; prev.setAttribute('aria-label', mm + ' left');
+  if (st === 'danger') { prev.classList.remove('tick'); void prev.offsetWidth; prev.classList.add('tick'); }
+}
+function cdToggle(btn) {
+  if (cdState.timer) { clearInterval(cdState.timer); cdState.timer = null; btn.innerHTML = `${ic('play')}Start`; return; }
+  if (cdState.left <= 0) { cdState.left = 120; cdState.total = 120; drawCd(); }
+  btn.innerHTML = `${ic('pause')}Pause`;
+  cdState.timer = setInterval(() => {
+    cdState.left = Math.max(0, cdState.left - 1); drawCd();
+    if (cdState.left === 0) { clearInterval(cdState.timer); cdState.timer = null; btn.innerHTML = `${ic('play')}Start`; toast('info', 'Round over', 'Results for this round are in.'); }
+  }, 1000);
+}
+
+document.addEventListener('click', async (e) => {
+  const tb = e.target.closest('[data-theme-set]'); if (tb) { setTheme(tb.dataset.themeSet); return; }
+  const single = e.target.closest('[data-single] > button');
+  if (single) {
+    const grp = single.parentElement;
+    [...grp.children].forEach((b) => { const attr = b.hasAttribute('aria-selected') ? 'aria-selected' : 'aria-pressed'; b.setAttribute(attr, String(b === single)); });
+    if (grp.hasAttribute('data-filter-seg')) {
+      const f = single.dataset.f, rails = grp.closest('.app').querySelector('.rails');
+      rails.dataset.filter = f;
+      $$('.rail', rails).forEach((r) => { const n = f === 'all' ? $$('.ccard', r).length : $$(`.ccard[data-d="${f}"]`, r).length; r.hidden = n === 0; r.querySelector('[data-count]').textContent = n; r.querySelector('.rail-track').scrollLeft = 0; });
+    }
+    if (grp.hasAttribute('data-act')) {
+      hubMode = single.dataset.mode;
+      const el = $('#c-hub-act'), inst = window.echarts && echarts.getInstanceByDom(el);
+      if (inst) inst.setOption(optHubAct(theme()), true);
+      const sum = $('#actSum');
+      if (hubMode === 'hourly') { let b = { v: -1 }; const dn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; D.hourly.forEach((row, d) => row.forEach((v, h) => { if (v > b.v) b = { v, d, h }; })); sum.textContent = `Submissions by weekday and hour, all time · busiest: ${dn[b.d]} ${String(b.h).padStart(2, '0')}:00 (${b.v})`; }
+      else sum.textContent = sum.dataset.daily;
+    }
+    if (grp.hasAttribute('data-pod')) { const v = single.dataset.v; $$('.pod-layer', grp.closest('.podium')).forEach((l) => l.classList.toggle('off', l.dataset.layer !== v)); }
+    return;
+  }
+  const rb = e.target.closest('[data-rail]');
+  if (rb) { rb.closest('.rail').querySelector('.rail-track').scrollBy({ left: Number(rb.dataset.rail) * 292 * 3, behavior: 'smooth' }); return; }
+  const go = e.target.closest('[data-goto]'); if (go) { document.getElementById(go.dataset.goto).scrollIntoView({ behavior: 'smooth' }); return; }
+  const tt = e.target.closest('[data-toast]'); if (tt) { toast(...TOASTS[tt.dataset.toast]); return; }
+  if (e.target.closest('[data-open-dlg]')) { $('#hintDlg').showModal(); return; }
+  const dl = e.target.closest('[data-dlg]');
+  if (dl) { $('#hintDlg').close(); if (dl.dataset.dlg === 'ok') toast('info', 'Hint 1 of 2 revealed', 'A brute-force double loop works, but can you do it in one pass? · −5 pts'); return; }
+  if (e.target.closest('#replay')) { replayDrawer(); return; }
+  if (e.target.closest('#demoRun')) { const b = $('#demoRun'); await busy(b, 'Running…', 1200); toast('ok', 'All examples pass', 'Submit when you are ready.'); return; }
+  if (e.target.closest('#demoSubmit')) {
+    const b = $('#demoSubmit'); const html = await busy(b, 'Submitting…', 1400);
+    b.classList.add('is-success'); b.innerHTML = `${ic('check')}Accepted · +20`;
+    setTimeout(() => { b.classList.remove('is-success'); b.innerHTML = html; }, 1800); return;
+  }
+  if (e.target.closest('#cdStart')) { cdToggle($('#cdStart')); return; }
+  if (e.target.closest('#cdExtra')) { cdState.left += 30; cdState.total = Math.max(cdState.total, cdState.left); drawCd(); toast('ok', 'Extra time · +30 s', 'Used 1 power-up.'); return; }
+  if (e.target.closest('#cdReset')) { if (cdState.timer) cdToggle($('#cdStart')); cdState.left = 120; cdState.total = 120; drawCd(); }
+});
+$('#hintDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+/* ---------- boot ---------- */
+$('#brandMark').innerHTML = ic('bug');
+$$('[data-icon]').forEach((el) => { el.outerHTML = ic(el.dataset.icon); });
+$$('#themeSeg [data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === theme())));
+const T = D.totals;
+$('#metaRow').innerHTML = [`Data export · ${fdateY(D.generatedAt)}`, `${T.users} players`, `${T.challenges} challenges`, `${T.submissions} submissions`, `${T.rooms} rooms`, 'Unbounded · Geist · Geist Mono', 'ECharts 6.1.0'].map((t) => `<span class="note">${t}</span>`).join('');
+$('#foot').innerHTML = `<span>Direction B · Arena. Every number on this page comes from data.js (CDB_DATA, exported ${fdateY(D.generatedAt)}).</span><span>Dashed notes and "Proposal" tags mark ideas that are not features of the current app.</span>`;
+renderPalette(); renderType(); renderTokens(); renderComponents(); renderScreens();
+fitFrames();
+window.addEventListener('resize', () => { fitFrames(); $$('.chart-box').forEach((el) => { const i = window.echarts && echarts.getInstanceByDom(el); if (i) i.resize(); }); });
+if (window.echarts) { echarts.registerTheme('arena-dark', buildTheme('dark')); echarts.registerTheme('arena-light', buildTheme('light')); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { fitFrames(); renderCharts(); });
+})();
+</script>
+</body>
+</html>

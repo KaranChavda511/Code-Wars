@@ -4,91 +4,86 @@
   No glassmorphism, no purple gradients on everything, no chat-bubble cliché.
 */
 
-.va-fab,
-.va-fab *,
 .va-panel,
 .va-panel * {
   box-sizing: border-box;
 }
 
+/* Local aliases onto the app tokens (index.css); no colours are defined here. */
 :root {
-  --va-ink:        #0a0a0a;
-  --va-ink-soft:   #1a1a1a;
-  --va-paper:      #ffffff;
-  --va-paper-2:    #fafaf8;
-  --va-rule:       #ececea;
-  --va-rule-soft:  #f3f3f1;
-  --va-muted:      #6b6b66;
-  --va-muted-2:    #8b8b85;
-  --va-accent:     #6a0dad;
-  --va-accent-2:   #4b0082;
-  --va-accent-tint:#f5edfb;
-  --va-error:      #c4243c;
-  --va-error-tint: #fdecef;
-  --va-shadow:     0 1px 0 rgba(15,15,25,.04), 0 8px 28px rgba(15,15,25,.08);
-  --va-mono:       ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", "Menlo", monospace;
-  --va-sans:       'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+  --va-ink:        var(--text);
+  --va-ink-soft:   var(--muted);
+  --va-paper:      var(--surface);
+  --va-paper-2:    var(--surface-2);
+  --va-rule:       var(--border);
+  --va-rule-soft:  var(--surface-3);
+  --va-muted:      var(--subtle);
+  --va-muted-2:    var(--subtle);
+  --va-accent:     var(--accent);
+  --va-accent-2:   var(--accent-text);
+  --va-accent-tint:var(--accent-soft);
+  --va-error:      var(--danger);
+  --va-error-tint: var(--danger-soft);
+  --va-shadow:     var(--shadow-md);
+  --va-mono:       var(--font-mono);
+  --va-sans:       var(--font-ui);
 }
 
-/* ─────────────────────────  FAB  ───────────────────────── */
+/* ─────────────────────────  TRIGGER (top bar)  ───────────────────────── */
 
-.va-fab {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  width: 52px;
-  height: 52px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  z-index: 1000;
-  font-family: var(--va-sans);
-}
-.va-fab__inner {
-  display: flex;
+.va-trigger {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  background: var(--va-paper);
-  color: var(--va-ink);
-  border: 1px solid var(--va-ink);
-  border-radius: 50%;
-  box-shadow: var(--va-shadow);
-  transition: transform .18s ease, background .18s ease, color .18s ease, box-shadow .2s ease;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--va-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
-.va-fab:hover .va-fab__inner {
-  transform: translateY(-1px);
-  box-shadow: 0 1px 0 rgba(15,15,25,.04), 0 12px 32px rgba(15,15,25,.12);
+.va-trigger svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-text);
 }
-.va-fab:active .va-fab__inner {
-  transform: translateY(0);
+.va-trigger:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-softer);
+  color: var(--text);
 }
-.va-fab__icon {
-  width: 22px;
-  height: 22px;
+.va-trigger:active {
+  transform: translateY(1px);
 }
-.va-fab--open .va-fab__inner {
-  background: var(--va-ink);
-  color: var(--va-paper);
+.va-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
-.va-fab--live .va-fab__inner {
-  background: var(--va-ink);
-  color: var(--va-paper);
-  border-color: var(--va-ink);
+.va-trigger.is-open {
+  border-color: var(--accent-border-strong);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
-.va-fab__beacon {
+.va-trigger.is-live {
+  border-color: var(--accent-bright);
+}
+.va-trigger__beacon {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 10px;
-  height: 10px;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--va-accent);
-  box-shadow: 0 0 0 3px var(--va-paper);
+  box-shadow: 0 0 0 2px var(--surface);
 }
-.va-fab__beacon::after {
+.va-trigger__beacon::after {
   content: "";
   position: absolute;
   inset: -2px;
@@ -105,12 +100,12 @@
 
 .va-panel {
   position: fixed;
-  right: 24px;
-  bottom: 92px;
+  top: calc(var(--nav-h) + 8px);
+  right: var(--page-gutter);
   width: 380px;
   max-width: calc(100vw - 32px);
   height: 560px;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100vh - var(--nav-h) - 24px);
   display: flex;
   flex-direction: column;
   background: var(--va-paper);
@@ -124,7 +119,7 @@
   animation: va-rise .22s cubic-bezier(.22, 1, .36, 1);
 }
 @keyframes va-rise {
-  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  from { opacity: 0; transform: translateY(-6px) scale(.99); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -146,6 +141,7 @@
   min-width: 0;
 }
 .va-head__rule {
+  display: none;
   width: 2px;
   background: var(--va-accent);
   border-radius: 2px;
@@ -157,11 +153,6 @@
   line-height: 1.1;
   color: var(--va-ink);
   letter-spacing: -0.01em;
-}
-.va-head__italic {
-  font-style: italic;
-  font-weight: 500;
-  color: var(--va-accent);
 }
 .va-head__meta {
   margin-top: 4px;
@@ -198,10 +189,10 @@
   animation: va-pulse-dot 1.4s ease-in-out infinite;
 }
 .va-status--live .va-status__label { color: var(--va-accent); }
-.va-status--warn .va-status__dot   { background: #c98b00; animation: va-pulse-dot 1.4s ease-in-out infinite; }
-.va-status--warn .va-status__label { color: #8b6500; }
-.va-status--ok   .va-status__dot   { background: #1a7f37; }
-.va-status--ok   .va-status__label { color: #1a7f37; }
+.va-status--warn .va-status__dot   { background: var(--warn); animation: va-pulse-dot 1.4s ease-in-out infinite; }
+.va-status--warn .va-status__label { color: var(--warn); }
+.va-status--ok   .va-status__dot   { background: var(--success); }
+.va-status--ok   .va-status__label { color: var(--success); }
 .va-status--error .va-status__dot  { background: var(--va-error); }
 .va-status--error .va-status__label{ color: var(--va-error); }
 @keyframes va-pulse-dot {
@@ -299,12 +290,6 @@
   gap: 8px;
   height: 100%;
   justify-content: center;
-}
-.va-empty__eyebrow {
-  font-family: var(--va-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  color: var(--va-muted-2);
 }
 .va-empty__title {
   font-size: 22px;
@@ -431,7 +416,7 @@
   gap: 10px;
   padding: 9px 12px;
   background: var(--va-error-tint);
-  border: 1px solid #f1c2cb;
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
   font-size: 12.5px;
   color: var(--va-error);
@@ -441,7 +426,7 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   background: var(--va-error);
-  color: #fff;
+  color: var(--on-accent);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -504,9 +489,9 @@
   color: var(--va-ink);
 }
 @keyframes va-mic-ring {
-  0%   { box-shadow: 0 0 0 0   rgba(106, 13, 173, .25); }
-  70%  { box-shadow: 0 0 0 12px rgba(106, 13, 173, 0);  }
-  100% { box-shadow: 0 0 0 0   rgba(106, 13, 173, 0);   }
+  0%   { box-shadow: 0 0 0 0   color-mix(in oklab, var(--accent) 25%, transparent); }
+  70%  { box-shadow: 0 0 0 12px transparent;  }
+  100% { box-shadow: 0 0 0 0   transparent;   }
 }
 
 .va-foot__hint {
@@ -547,19 +532,14 @@
     right: 12px;
     left: 12px;
     width: auto;
-    bottom: 84px;
     height: 70vh;
     border-radius: 14px;
-  }
-  .va-fab {
-    right: 16px;
-    bottom: 16px;
   }
 }
 
 /* respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .va-fab__beacon::after,
+  .va-trigger__beacon::after,
   .va-status--live .va-status__dot,
   .va-status--warn .va-status__dot,
   .va-mic--live,

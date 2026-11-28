@@ -1,22 +1,15 @@
-import './LoadingSpinner.css';
+/**
+ * Centered spinner with a visible label, for a page or panel that is loading.
+ * @param {{ label?: string, size?: 'small' | 'medium' | 'large', className?: string }} props
+ */
+const LoadingSpinner = ({ label = 'Loading…', size = 'medium', className = '' }) => {
+  const sizeClass = size === 'small' ? 'spinner-sm' : size === 'large' ? 'spinner-lg' : '';
+  return (
+    <div className={`state ${className}`} role="status" aria-live="polite">
+      <span className={`spinner ${sizeClass}`} aria-hidden="true" />
+      {label && <span>{label}</span>}
+    </div>
+  );
+};
 
-const LoadingSpinner = ({ size = 'medium' }) => {
-    const getSizeClass = () => {
-      switch (size) {
-        case 'small':
-          return 'spinner-small';
-        case 'large':
-          return 'spinner-large';
-        default:
-          return '';
-      }
-    };
-  
-    return (
-      <div className={`loading-spinner ${getSizeClass()}`}>
-        <div className="spinner"></div>
-      </div>
-    );
-  };
-  
-  export default LoadingSpinner;
+export default LoadingSpinner;

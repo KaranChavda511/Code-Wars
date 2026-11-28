@@ -1,0 +1,103 @@
+.bug-snippet {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--inverse-border);
+  border-radius: var(--radius);
+  background: var(--inverse-surface);
+  color: var(--inverse-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.bug-snippet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--inverse-border);
+  color: var(--inverse-muted);
+  font-size: var(--text-xs);
+}
+
+.bug-snippet-tag {
+  color: var(--inverse-danger);
+}
+
+.bug-snippet-code {
+  margin: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  line-height: 1.7;
+}
+
+.bug-snippet-code code {
+  font-family: inherit;
+}
+
+.tok-kw {
+  color: var(--inverse-accent);
+}
+
+.tok-fn {
+  color: var(--inverse-text);
+}
+
+.tok-num {
+  color: var(--inverse-success);
+}
+
+/* The line with the bug: underlined like an editor diagnostic. */
+.bug-line {
+  text-decoration: underline wavy var(--inverse-danger);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.bug-snippet-tests {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--inverse-border);
+  background: var(--inverse-bg);
+}
+
+.bug-test {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.bug-test code {
+  font-family: inherit;
+  color: var(--inverse-text);
+}
+
+.bug-test-mark {
+  flex-shrink: 0;
+  width: 36px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.is-pass .bug-test-mark {
+  color: var(--inverse-success);
+}
+
+.is-fail .bug-test-mark {
+  color: var(--inverse-danger);
+}
+
+.bug-test-value {
+  margin-left: auto;
+  color: var(--inverse-muted);
+  white-space: nowrap;
+}
+
+.bug-test-value strong {
+  color: var(--inverse-danger);
+  font-weight: 600;
+}

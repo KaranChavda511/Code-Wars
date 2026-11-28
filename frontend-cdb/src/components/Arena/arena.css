@@ -1,0 +1,20 @@
+/* Shared Arena rules for the pages built in Phase 2b (hub, ladder, profile, admin, 404). */
+
+/* Panel-header actions share one height (36 px): the ghost sm button, and a small toggle when a
+   header holds one (Podium / Race, 90 days / By hour). */
+.ui-panel-header > .ui-seg[data-size='sm'] {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 1px;
+  gap: 2px;
+  border-radius: 10px;
+}
+
+.ui-panel-header > .ui-seg[data-size='sm'] .ui-seg-item {
+  height: 32px;
+}
+
+.ui-panel-header > .panel-action {
+  flex: none;
+}
+

@@ -1,3 +1,479 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+  THE ONE PLACE FOR THE LOOK.
+  Every colour, font, radius, shadow and editor colour the app uses is a token below.
+  Component stylesheets and Tailwind classes only reference these tokens, so a new visual
+  direction = edit the "Direction" block (and optionally the dark block), nothing else.
+
+  Layout of this file:
+    1. Fonts (loaded here so swapping a family is one edit)
+    2. Direction tokens  (edit these)
+    3. Derived tokens    (computed from the direction; normally left alone)
+    4. Dark theme ([data-theme="dark"] on <html>; ThemeProvider sets it)
+    5. Tailwind @theme bridge (bg-accent, text-muted, font-display, rounded-sm …)
+    6. Base element styles
+*/
+
+/* 1. Fonts ---------------------------------------------------------------- */
+/* Arena: Geist for interface text, Unbounded for numerals and short headings, Geist Mono for code. */
+@import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+/* 2. Direction tokens: Arena, light theme ---------------------------------- */
+:root {
+  /* Surfaces */
+  --bg: #edede8; /* page canvas */
+  --surface: #ffffff; /* panels, cards, editor pane */
+  --surface-2: #f6f6f2; /* raised: inputs, rows, chips */
+  --surface-3: #e7e7e1; /* hover, tracks, count badges */
+  --border: #d9d9d1; /* hairlines */
+  --border-strong: #c2c3ba; /* control borders, floating panels */
+
+  /* Text (AA on every surface) */
+  --text: #121316;
+  --muted: #484d55;
+  --subtle: #5e636b;
+
+  /* Accent = lime: the main action and Accepted */
+  --accent: #b8f04a;
+  --accent-hover: #c4f562;
+  --on-accent: #0d0e10; /* text on lime, both themes */
+  --accent-soft: #e8f6cf; /* success tints */
+  --accent-text: #3d7000; /* lime as text (darker in light) */
+  --accent-edge: #7fa829; /* lime button lip */
+
+  /* Live = violet: live play, you, selection and focus */
+  --live: #5b3fd6;
+  --live-hover: #4d33c2;
+  --on-live: #ffffff;
+  --live-soft: #ece8ff;
+  --live-text: #5236c8; /* focus ring, violet text */
+  --live-edge: #3f28a8; /* violet button lip */
+
+  /* Status */
+  --success: #3d7000;
+  --success-soft: #e8f6cf;
+  --danger: #b42d1b; /* wrong answer, failed, Hard */
+  --danger-soft: #fce7e3;
+  --danger-fill: #b42d1b; /* danger button fill */
+  --danger-fill-hover: #a02616;
+  --danger-edge: #7e1d10;
+  --on-danger: #ffffff;
+  --warn: #845500; /* Medium, attempted, timer at 30 s */
+  --warn-soft: #faefd7;
+  --easy: #0b6b61; /* Easy difficulty */
+  --easy-soft: #dcf2ee;
+
+  /* Podium */
+  --gold: #b8f04a; /* #1 plinth uses lime, not gold */
+  --silver: #c2c3ba;
+  --bronze: #845500;
+
+  /* Inverse: active segmented tab, tooltips */
+  --inverse-bg: #121316;
+  --inverse-surface: #1c1f23;
+  --inverse-border: #3b4049;
+  --inverse-text: #ffffff;
+  --inverse-muted: #b6bbc2;
+  --inverse-accent: #b9a9ff;
+  --inverse-success: #b8f04a;
+  --inverse-danger: #ff8676;
+
+  /* Code editor (Monaco theme + the toolbar/console around it), themed per mode */
+  --editor-bg: #ffffff;
+  --editor-fg: #121316;
+  --editor-gutter: #5e636b; /* line numbers */
+  --editor-line: #f6f6f2; /* current line */
+  --editor-selection: #ece8ff;
+  --editor-keyword: #5b3fd6;
+  --editor-function: #121316;
+  --editor-string: #845500;
+  --editor-number: #0b6b61;
+  --editor-comment: #5e636b;
+  --editor-chrome: #ffffff; /* toolbar, bottom panel */
+  --editor-raised: #f6f6f2; /* controls in the chrome */
+  --editor-border: #d9d9d1;
+  --editor-muted: #484d55;
+  /* Status colours on the editor chrome (follow the theme, unlike --inverse-*) */
+  --editor-accent: #5236c8;
+  --editor-success: #3d7000;
+  --editor-danger: #b42d1b;
+
+  /* Depth: a 1 px inner highlight and a 2 px lip, never glow or blur */
+  --lip: #c9cac1; /* bottom lip of pressable controls */
+  --highlight: rgb(255 255 255 / 0.95); /* inner top highlight of panels */
+  --btn-highlight: rgb(255 255 255 / 0.9);
+  --drop: rgb(20 22 26 / 0.18); /* soft drop under floating panels */
+  --backdrop: rgb(18 19 22 / 0.36); /* dialog and palette scrim */
+  --well: rgb(18 19 22 / 0.06); /* inset shade of inputs and tracks */
+  --dot: rgb(0 0 0 / 0.075); /* dotted canvas (focus mode) */
+  /* Inner highlight on filled buttons (same in both themes) */
+  --accent-highlight: rgb(255 255 255 / 0.5);
+  --live-highlight: rgb(255 255 255 / 0.28);
+  --danger-highlight: rgb(255 255 255 / 0.25);
+
+  /* Toasts stay a dark surface in both themes */
+  --toast-bg: #1c1f23;
+  --toast-border: #3b4049;
+  --toast-highlight: rgb(255 255 255 / 0.055);
+  --toast-text: #f1f2ee;
+  --toast-muted: #b6bbc2;
+  --toast-ok-bg: #b8f04a;
+  --toast-ok-fg: #0d0e10;
+  --toast-err-bg: #2e1715;
+  --toast-err-fg: #ff8676;
+  --toast-info-bg: #221e38;
+  --toast-info-fg: #b9a9ff;
+  --toast-warn-bg: #2b2313;
+  --toast-warn-fg: #f2b84b;
+  --toast-neutral-bg: #262a31;
+  --toast-neutral-fg: #b6bbc2;
+  --toast-drop: rgb(0 0 0 / 0.45);
+
+  /* Charts (the ECharts themes cdb-light / cdb-dark are built from these at runtime) */
+  --chart-accent: #4e8a00;
+  --chart-live: #5b3fd6;
+  --chart-easy: #0b8577;
+  --chart-warn: #b07a00;
+  --chart-danger: #c2412d;
+  --chart-neutral: #8f9189;
+  --chart-band: rgb(0 0 0 / 0.03);
+  --chart-heat-0: #f1effa;
+  --chart-cal-1: #d5ecaa;
+  --chart-cal-2: #a6d45c;
+  --chart-cal-3: #6fa81c;
+  --chart-cal-4: #3d7000;
+
+  /* Type */
+  --font-ui: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Unbounded', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --display-weight: 700; /* 800 for hero numerals */
+  --display-tracking: -0.025em;
+
+  /* Shape + depth */
+  --radius: 18px; /* panels, cards */
+  --radius-sm: 8px; /* chips; --radius-md resolves to 13px, the control radius */
+  --shadow-xs: inset 0 1px 0 var(--highlight);
+  --shadow-sm: inset 0 1px 0 var(--btn-highlight), 0 2px 0 var(--lip);
+  --shadow-md: inset 0 1px 0 var(--highlight), 0 14px 30px -18px var(--drop);
+  --shadow-lg: 0 40px 80px -30px var(--drop);
+
+  /* Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --nav-h: 72px; /* HUD bar */
+  --sidebar-w: 232px;
+  --page-max: 1600px;
+  --page-gutter: clamp(20px, 2.4vw, 48px);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-press: 90ms;
+
+  color-scheme: light;
+}
+
+/* 3. Derived tokens (computed from the direction) --------------------------- */
+:root {
+  --radius-md: calc((var(--radius) + var(--radius-sm)) / 2);
+  --radius-full: 999px;
+
+  --accent-softer: color-mix(in oklab, var(--accent-soft) 45%, var(--surface));
+  --accent-border: color-mix(in oklab, var(--accent) 28%, var(--surface));
+  --accent-border-strong: color-mix(in oklab, var(--accent) 48%, var(--surface));
+  --accent-bright-hover: color-mix(in oklab, var(--live-text) 88%, var(--surface));
+  --overlay: var(--backdrop);
+
+  --success-border: color-mix(in oklab, var(--success) 30%, var(--surface));
+  --danger-border: color-mix(in oklab, var(--danger) 30%, var(--surface));
+  --warn-border: color-mix(in oklab, var(--warn) 30%, var(--surface));
+  --success-text: color-mix(in oklab, var(--success) 70%, var(--text));
+  --danger-text: color-mix(in oklab, var(--danger) 70%, var(--text));
+  --warn-text: color-mix(in oklab, var(--warn) 70%, var(--text));
+  --success-hover: color-mix(in oklab, var(--success) 85%, var(--text));
+  --danger-hover: var(--danger-fill-hover);
+
+  --gold-soft: color-mix(in oklab, var(--gold) 26%, var(--surface));
+  --silver-soft: color-mix(in oklab, var(--silver) 30%, var(--surface));
+  --bronze-soft: color-mix(in oklab, var(--bronze) 26%, var(--surface));
+  --gold-text: color-mix(in oklab, var(--gold) 35%, var(--text));
+  --silver-text: color-mix(in oklab, var(--silver) 30%, var(--text));
+  --bronze-text: color-mix(in oklab, var(--bronze) 40%, var(--text));
+  --gold-border: color-mix(in oklab, var(--gold) 55%, var(--surface));
+  --silver-border: color-mix(in oklab, var(--silver) 70%, var(--surface));
+  --bronze-border: color-mix(in oklab, var(--bronze) 55%, var(--surface));
+
+  --inverse-hover: color-mix(in oklab, var(--inverse-surface) 85%, var(--inverse-text));
+  --editor-border-strong: color-mix(in oklab, var(--editor-border) 70%, var(--editor-fg));
+  --editor-hover: color-mix(in oklab, var(--editor-chrome) 92%, var(--editor-fg));
+  --editor-scrim: color-mix(in oklab, var(--editor-chrome) 75%, transparent);
+
+  /* Arena overrides: focus, "bright" accents and avatars use violet, not lime. */
+  --focus-ring: 0 0 0 2px var(--live-text);
+  --accent-bright: var(--live-text);
+  --accent-muted: var(--surface-3);
+}
+
+/* 4. Dark theme (data-theme="dark" on <html>) ------------------------------- */
+[data-theme='dark'] {
+  --bg: #0d0e10;
+  --surface: #15171a;
+  --surface-2: #1c1f23;
+  --surface-3: #262a31;
+  --border: #2c3037;
+  --border-strong: #3b4049;
+
+  --text: #f1f2ee;
+  --muted: #b6bbc2;
+  --subtle: #9097a0;
+
+  --accent: #b8f04a;
+  --accent-hover: #c8f76a;
+  --on-accent: #0d0e10;
+  --accent-soft: #1e2913;
+  --accent-text: #b8f04a;
+  --accent-edge: #7fa829;
+
+  --live: #a08bff;
+  --live-hover: #b2a1ff;
+  --on-live: #0d0e10;
+  --live-soft: #221e38;
+  --live-text: #b9a9ff;
+  --live-edge: #6b55d4;
+
+  --success: #b8f04a;
+  --success-soft: #1e2913;
+  --danger: #ff8676;
+  --danger-soft: #2e1715;
+  --danger-fill: #ff7a6b;
+  --danger-fill-hover: #ff8e81;
+  --danger-edge: #b9473b;
+  --on-danger: #0d0e10;
+  --warn: #f2b84b;
+  --warn-soft: #2b2313;
+  --easy: #5ed3c5;
+  --easy-soft: #11282a;
+
+  --gold: #b8f04a;
+  --silver: #3b4049;
+  --bronze: #f2b84b;
+
+  --inverse-bg: #f1f2ee;
+  --inverse-surface: #ffffff;
+  --inverse-border: #c2c3ba;
+  --inverse-text: #0d0e10;
+  --inverse-muted: #484d55;
+  --inverse-accent: #5236c8;
+  --inverse-success: #3d7000;
+  --inverse-danger: #b42d1b;
+
+  --editor-bg: #15171a;
+  --editor-fg: #f1f2ee;
+  --editor-gutter: #9097a0;
+  --editor-line: #1c1f23;
+  --editor-selection: #2e2850;
+  --editor-keyword: #c3b4ff;
+  --editor-function: #f1f2ee;
+  --editor-string: #f2c46b;
+  --editor-number: #6fd8c9;
+  --editor-comment: #9097a0;
+  --editor-chrome: #15171a;
+  --editor-raised: #1c1f23;
+  --editor-border: #2c3037;
+  --editor-muted: #b6bbc2;
+  --editor-accent: #b9a9ff;
+  --editor-success: #b8f04a;
+  --editor-danger: #ff8676;
+
+  --lip: #050607;
+  --highlight: rgb(255 255 255 / 0.055);
+  --btn-highlight: rgb(255 255 255 / 0.07);
+  --drop: rgb(0 0 0 / 0.6);
+  --backdrop: rgb(5 6 8 / 0.64);
+  --well: rgb(0 0 0 / 0.3);
+  --dot: rgb(255 255 255 / 0.05);
+
+  --chart-accent: #b8f04a;
+  --chart-live: #a08bff;
+  --chart-easy: #5ed3c5;
+  --chart-warn: #f2b84b;
+  --chart-danger: #ff8676;
+  --chart-neutral: #646b76;
+  --chart-band: rgb(255 255 255 / 0.03);
+  --chart-heat-0: #1c1f23;
+  --chart-cal-1: #33461a;
+  --chart-cal-2: #5c8424;
+  --chart-cal-3: #8dbe33;
+  --chart-cal-4: #b8f04a;
+
+  color-scheme: dark;
+}
+
+/* A short colour cross-fade while the theme switches. ThemeProvider adds the class for ~250 ms
+   and skips it under prefers-reduced-motion. Colour properties only, never layout. */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    fill 200ms ease,
+    stroke 200ms ease,
+    box-shadow 200ms ease !important;
+}
+
+/* 5. Tailwind bridge: utilities resolve to the same tokens ----------------- */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-gold: var(--gold);
+  --color-silver: var(--silver);
+  --color-bronze: var(--bronze);
+  --color-live: var(--live);
+  --color-live-hover: var(--live-hover);
+  --color-on-live: var(--on-live);
+  --color-live-soft: var(--live-soft);
+  --color-live-text: var(--live-text);
+  --color-easy: var(--easy);
+  --color-easy-soft: var(--easy-soft);
+  /* Same-named tokens (--font-mono, --radius-sm, --shadow-*) already drive Tailwind's font-mono,
+     rounded-sm and shadow-* utilities, because the :root values above override Tailwind's defaults. */
+  --font-sans: var(--font-ui); /* Tailwind's base + font-sans utility */
+  --font-heading: var(--font-display); /* font-heading utility */
+  --radius-lg: var(--radius);
+}
+
+/* 6. Base ------------------------------------------------------------------ */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--border);
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--accent-text);
+  text-underline-offset: 3px;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--live-soft);
+  color: var(--text);
+}
+
+/* Thin, quiet scrollbars that match the palette. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Display headings share one voice: family, weight and tracking come from the direction. */
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+}

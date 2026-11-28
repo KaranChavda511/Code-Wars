@@ -1,111 +1,284 @@
-.game-room {
-    padding: 2rem;
-    max-width: 1300px;
-    margin: 0 auto;
-    color: var(--text-color);
+/* ── Game bar (active round) ─────────────────────────── */
+
+.game-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+  height: 56px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.game-bar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 40%;
+}
+
+.game-bar-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.game-bar-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-bar .player-list-strip {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ── Countdown ring ──────────────────────────────────── */
+
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 var(--space-3) 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--text);
+  transition: border-color var(--dur) ease, background-color var(--dur) ease, color var(--dur) ease;
+}
+
+.countdown svg {
+  width: 32px;
+  height: 32px;
+  transform: rotate(-90deg);
+}
+
+.countdown-track,
+.countdown-fill {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.countdown-track {
+  stroke: var(--surface-3);
+}
+
+.countdown-fill {
+  stroke: var(--accent-bright);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke var(--dur) ease;
+}
+
+.countdown-text {
+  min-width: 40px;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.countdown.is-urgent {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.countdown.is-urgent .countdown-fill {
+  stroke: var(--danger);
+}
+
+.countdown.is-over .countdown-text {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-fill {
+    transition: none;
   }
-  
-  .game-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-    margin-bottom: 2rem;
+}
+
+/* ── Editor side during a round ──────────────────────── */
+
+.game-editor {
+  position: relative;
+  height: 100%;
+}
+
+.round-over {
+  position: absolute;
+  inset: 48px 0 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--editor-scrim);
+  animation: ui-fade-in var(--dur) var(--ease-out);
+}
+
+.round-over-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 420px;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--inverse-border);
+  border-radius: var(--radius);
+  background: var(--inverse-surface);
+  color: var(--inverse-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.round-over-card .spinner {
+  flex-shrink: 0;
+  margin-top: 2px;
+  border-color: var(--inverse-border);
+  border-top-color: var(--inverse-accent);
+}
+
+.round-over-card strong {
+  display: block;
+  font-size: var(--text-md);
+}
+
+.round-over-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--inverse-muted);
+  font-size: var(--text-sm);
+}
+
+/* ── Waiting room / results ──────────────────────────── */
+
+.game-title {
+  margin-top: var(--space-2);
+}
+
+.game-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.waiting-text {
+  max-width: 60ch;
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.waiting-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  color: var(--muted);
+}
+
+.waiting-facts li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.waiting-facts svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-text);
+}
+
+.final-list,
+.round-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.final-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.final-row:last-child {
+  border-bottom: 0;
+}
+
+.final-row.is-you {
+  background: var(--accent-softer);
+}
+
+.final-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.final-solved {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.round-item {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 4px var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.round-item:last-child {
+  border-bottom: 0;
+}
+
+.round-number {
+  grid-row: span 2;
+  color: var(--subtle);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.round-title {
+  font-weight: 600;
+}
+
+.round-none {
+  color: var(--subtle);
+  font-size: var(--text-sm);
+}
+
+.round-rankings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.round-rankings li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 960px) {
+  .game-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  
-  .game-meta {
-    display: flex;
-    gap: 1.5rem;
-    font-size: 1rem;
-    color: var(--gray);
-  }
-  
-  .timer {
-    font-weight: bold;
-    color: var(--accent);
-  }
-  
-  .challenge-count {
-    color: var(--primary);
-  }
-  
-  .start-btn {
-    background-color: var(--accent);
-    color: white;
-    padding: 0.6rem 1.4rem;
-    border: none;
-    border-radius: 0.5rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background 0.3s ease;
-  }
-  
-  .start-btn:hover {
-    background-color: var(--accent-dark);
-  }
-  
-  .game-content {
-    display: flex;
-    flex-direction: row;
-    gap: 2rem;
-    margin-bottom: 2rem;
-    flex-wrap: wrap;
-  }
-  
-  .players-section {
-    flex: 1;
-    min-width: 250px;
-    max-width: 300px;
-    background-color: var(--bg-secondary);
-    padding: 1rem;
-    border-radius: 1rem;
-    box-shadow: var(--shadow-sm);
-  }
-  
-  .challenge-section {
-    flex: 3;
-    min-width: 300px;
-    background-color: var(--bg-secondary);
-    padding: 1rem;
-    border-radius: 1rem;
-    box-shadow: var(--shadow-sm);
-  }
-  
-  .challenge-info {
-    margin-bottom: 1rem;
-  }
-  
-  .challenge-info h3 {
-    margin-bottom: 0.5rem;
-    color: var(--primary);
-  }
-  
-  .waiting-challenge {
-    padding: 1rem;
-    background-color: var(--gray-light);
-    border-radius: 0.5rem;
-    color: var(--gray-dark);
-  }
-  
-  .game-results {
-    margin-top: 2rem;
-    padding: 1.5rem;
-    background-color: var(--bg-secondary);
-    border-radius: 1rem;
-    box-shadow: var(--shadow-sm);
-  }
-  
-  .game-results h3 {
-    margin-bottom: 1rem;
-    color: var(--primary);
-  }
-  
-  .game-results ol {
-    padding-left: 1.5rem;
-  }
-  
-  .game-results li {
-    margin-bottom: 0.5rem;
-    font-weight: 500;
-  }
-  
+}

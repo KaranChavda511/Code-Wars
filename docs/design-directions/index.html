@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CDB Design Directions</title>
+<style>
+/* Neutral hub chrome: it must not bias the directions it shows. */
+:root { --bg:#ECECEC; --surface:#FFFFFF; --text:#151515; --muted:#5A5A5A; --border:#D5D5D5; --ink:#151515; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+header { background: var(--surface); border-bottom: 1px solid var(--border); }
+.head { max-width: 1760px; margin: 0 auto; padding: 14px 24px 0; }
+.head h1 { font-size: 18px; margin: 0; display: inline; }
+.head p { display: inline; margin: 0 0 0 12px; color: var(--muted); }
+.tabs { display: flex; gap: 2px; margin-top: 10px; overflow-x: auto; }
+.tab { appearance: none; border: 0; background: none; font: inherit; font-weight: 600; color: var(--muted); padding: 10px 14px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--text); }
+.tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--ink); }
+.tab small { font-weight: 500; color: var(--muted); margin-left: 6px; }
+main { flex: 1; min-height: 0; display: flex; }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view[hidden] { display: none; }
+.frame-bar { display: flex; align-items: center; gap: 12px; padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.frame-bar a { color: var(--text); font-weight: 600; }
+iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.page { flex: 1; overflow: auto; }
+.inner { max-width: 1400px; margin: 0 auto; padding: 24px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+.card h2 { margin: 0 0 4px; font-size: 16px; }
+.card p.sub { margin: 0 0 16px; color: var(--muted); }
+.navs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.nav-opt { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.nav-opt h3 { margin: 0; padding: 12px 14px 2px; font-size: 14px; }
+.nav-opt p { margin: 0; padding: 0 14px 12px; color: var(--muted); font-size: 13px; }
+.nav-opt ul { margin: 0; padding: 0 14px 14px 30px; font-size: 13px; }
+/* Wireframes: grayscale on purpose, so the structure is judged, not the colour. */
+.wf { height: 220px; margin: 0 14px 12px; border: 1px solid #C9C9C9; border-radius: 6px; background: #F6F6F6; position: relative; overflow: hidden; font-size: 10px; color: #6A6A6A; }
+.wf div { position: absolute; background: #FFFFFF; border: 1px solid #D7D7D7; border-radius: 3px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px; }
+.wf .dark { background: #2B2B2B; border-color: #2B2B2B; color: #D4D4D4; }
+.wf .hl { background: #E2E2E2; }
+.decide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 0; }
+legend { font-weight: 700; padding: 0 6px; }
+label.opt { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; cursor: pointer; }
+label.opt small { display: block; color: var(--muted); }
+.summary { margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+output { font-family: ui-monospace, Consolas, monospace; background: #F4F4F4; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; flex: 1; min-width: 320px; }
+.btn { appearance: none; border: 1px solid var(--ink); background: var(--ink); color: #fff; font: inherit; font-weight: 600; border-radius: 6px; padding: 9px 14px; cursor: pointer; }
+.btn:hover { background: #333; }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="head">
+    <h1>CDB design directions</h1>
+    <p>Four different layout architectures, navigation patterns and component languages, built on the real seeded data with ECharts. Each has its own light/dark toggle.</p>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </div>
+</header>
+<main id="main"></main>
+
+<script>
+const DIRECTIONS = [
+  { id: "final", file: "final-arena.html", label: "Final · Arena", note: "Arena + Workspace challenges, ⌘K, workspace" },
+  { id: "a", file: "a-command-center.html", label: "A · Command Center", note: "analytics app shell" },
+  { id: "b", file: "b-arena.html", label: "B · Arena", note: "game HUD" },
+  { id: "c", file: "c-editorial.html", label: "C · Editorial", note: "coding journal" },
+  { id: "d", file: "d-workspace.html", label: "D · Workspace", note: "master-detail + ⌘K" },
+];
+
+// Grayscale wireframes of each navigation pattern (positions in % of the box).
+const box = (x, y, w, h, text = "", cls = "") => `<div class="${cls}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">${text}</div>`;
+const NAVS = [
+  { title: "A · Icon rail + top bar (+ right rail)", desc: "Collapsible 56 px icon rail that expands to labels; breadcrumbs and search on top; a live activity rail on the right.",
+    pros: ["Most information visible at once", "Scales to many sections (admin, history, settings)", "Familiar from analytics tools"],
+    cons: ["Densest: can feel busy", "Right rail narrows the main column on 1366 px"],
+    wf: box(0, 0, 6, 100, "rail", "dark") + box(6, 0, 94, 12, "breadcrumbs · search") + box(8, 16, 66, 80, "main content") + box(76, 16, 22, 80, "activity rail", "hl") },
+  { title: "B · HUD top bar with big tabs", desc: "No sidebar: large segmented tabs (Play / Practice / Ladder / Profile) and a player HUD with rank, score and power-ups.",
+    pros: ["Full width for the editor and rails", "Your status is always visible", "Strongest game identity"],
+    cons: ["Only room for about 4–5 top-level sections", "HUD needs care to stay calm"],
+    wf: box(0, 0, 100, 16, "logo · [ Play | Practice | Ladder | Profile ] · rank · score · power-ups", "dark") + box(2, 20, 96, 36, "hero: live rooms / quick match") + box(2, 60, 30, 36, "rail card") + box(35, 60, 30, 36, "rail card") + box(68, 60, 30, 36, "rail card") },
+  { title: "C · Top bar + mega-menu", desc: "A serif wordmark bar; 'Challenges' opens a mega-menu of every category with counts and your progress; an 'on this page' column on long pages.",
+    pros: ["Lets you browse all 44 challenges by category in one click", "Calm, reading-first pages", "Most distinctive"],
+    cons: ["Mega-menus need careful hover/keyboard behaviour", "Less 'app-like'"],
+    wf: box(0, 0, 100, 12, "wordmark · Challenges ▾ · Battles · Standings") + box(14, 12, 72, 46, "mega-menu: categories · counts · progress", "hl") + box(4, 62, 18, 34, "on this page") + box(26, 62, 70, 34, "article-style content") },
+  { title: "D · Minimal top bar + ⌘K command palette", desc: "Breadcrumbs and a compact segmented control; the command palette (Ctrl+K) jumps to any challenge, player, room or action.",
+    pros: ["Fastest for keyboard users", "Least chrome: maximum content", "Pairs with master-detail lists"],
+    cons: ["Palette is less discoverable for new users", "Needs a visible hint (⌘K) everywhere"],
+    wf: box(0, 0, 100, 12, "workspace · breadcrumbs · [segmented] · ⌘K") + box(2, 16, 34, 80, "list (master)") + box(38, 16, 60, 80, "detail") + box(26, 26, 48, 50, "⌘K  search challenges, players, actions…", "dark") },
+];
+
+const group = (name, legend, options) => `<fieldset><legend>${legend}</legend>${options.map(([v, label, hint], i) => `<label class="opt"><input type="radio" name="${name}" value="${v}" ${i === 0 ? "checked" : ""}><span>${label}${hint ? `<small>${hint}</small>` : ""}</span></label>`).join("")}</fieldset>`;
+const dirOpts = DIRECTIONS.map((d) => [d.label, d.label, d.note]);
+
+const VIEWS = [
+  ...DIRECTIONS.map((d) => ({ id: d.id, label: `${d.label}<small>${d.note}</small>`,
+    html: `<div class="frame-bar">Showing <a href="${d.file}" target="_blank" rel="noopener">${d.file}</a> (opens full page in a new tab). Use its own light/dark toggle.</div><iframe data-src="${d.file}" title="${d.label}"></iframe>` })),
+  { id: "nav", label: "Navigation options", html: `<div class="page"><div class="inner"><section class="card"><h2>Navigation patterns</h2>
+    <p class="sub">Grayscale wireframes, so you judge the structure rather than the colour. Any pattern can be combined with any direction's look.</p>
+    <div class="navs">${NAVS.map((n) => `<div class="nav-opt"><h3>${n.title}</h3><p>${n.desc}</p><div class="wf">${n.wf}</div><ul>${n.pros.map((p) => `<li>${p}</li>`).join("")}${n.cons.map((c) => `<li style="color:#8A2B2B">${c}</li>`).join("")}</ul></div>`).join("")}</div></section></div></div>` },
+  { id: "decide", label: "Decide", html: `<div class="page"><div class="inner"><section class="card"><h2>Decide</h2>
+    <p class="sub">Pick per layer: you can mix, e.g. B's layout with D's palette and A's navigation.</p>
+    <div class="decide">
+      ${group("layout", "1. Layout and screens", dirOpts)}
+      ${group("nav", "2. Navigation", [["icon rail + top bar", "Icon rail + top bar (A)", ""], ["HUD top bar", "HUD top bar with big tabs (B)", ""], ["top bar + mega-menu", "Top bar + mega-menu (C)", ""], ["minimal top bar + ⌘K", "Minimal top bar + ⌘K palette (D)", ""]])}
+      ${group("components", "3. Component language", [["A sharp/dense", "A · sharp, dense, pro-tool", ""], ["B chunky/bold", "B · chunky, bold, game-like", ""], ["C hairline/editorial", "C · hairlines, serif, editorial", ""], ["D soft/rounded", "D · soft, rounded, calm", ""]])}
+      ${group("palette", "4. Palette", [["A slate + violet", "A · slate + violet (today's brand)", ""], ["B graphite + lime + violet", "B · graphite + acid lime + violet", ""], ["C paper + ink accent", "C · warm paper + ink accent", ""], ["D stone + teal + amber", "D · stone + teal + amber", ""]])}
+      ${group("charts", "5. Charts (ECharts)", [["charts everywhere useful", "Wherever they add insight", "Home, profile, leaderboard, challenge stats, admin"], ["charts on stats pages only", "Stats pages only", "Profile, leaderboard and admin"]])}
+      ${group("motion", "6. Motion", [["subtle motion", "Subtle", "150–250 ms, functional"], ["expressive motion", "Expressive", "Richer transitions and moments"]])}
+    </div>
+    <p class="sub" style="margin-top:12px">Light + dark with a toggle is already decided.</p>
+    <div class="summary"><output id="pick"></output><button class="btn" id="copy">Copy my choice</button></div></section></div></div>` },
+];
+
+const tabs = document.getElementById("tabs");
+const main = document.getElementById("main");
+main.innerHTML = VIEWS.map((v) => `<section class="view" id="view-${v.id}" role="tabpanel" hidden>${v.html}</section>`).join("");
+tabs.innerHTML = VIEWS.map((v) => `<button class="tab" role="tab" data-id="${v.id}" aria-selected="false">${v.label}</button>`).join("");
+
+const show = (id) => {
+  VIEWS.forEach((v) => {
+    const el = document.getElementById(`view-${v.id}`);
+    el.hidden = v.id !== id;
+    const frame = el.querySelector("iframe[data-src]");
+    if (v.id === id && frame && !frame.src) frame.src = frame.dataset.src; // load each direction only when opened
+  });
+  tabs.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.id === id)));
+  try { localStorage.setItem("cdb-hub-tab", id); } catch {}
+};
+tabs.addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) show(b.dataset.id); });
+show("final"); // the chosen design opens first; the four options stay as reference tabs
+
+const pick = document.getElementById("pick");
+const update = () => {
+  const val = (n) => document.querySelector(`input[name="${n}"]:checked`).value;
+  pick.value = `Layout ${val("layout")} · Nav: ${val("nav")} · Components: ${val("components")} · Palette: ${val("palette")} · Charts: ${val("charts")} · ${val("motion")} · light + dark toggle`;
+};
+document.getElementById("view-decide").addEventListener("change", update);
+update();
+document.getElementById("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(pick.value); document.getElementById("copy").textContent = "Copied"; } catch { pick.focus(); }
+});
+</script>
+</body>
+</html>

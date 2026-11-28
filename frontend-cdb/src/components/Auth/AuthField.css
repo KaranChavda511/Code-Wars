@@ -1,0 +1,50 @@
+/* AuthField: input with an optional show/hide toggle (auth modal and the profile form). */
+
+.auth-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-input[data-revealable='true'] .input {
+  padding-right: 48px;
+}
+
+.auth-reveal {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--subtle);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.auth-reveal:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.auth-reveal:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: -2px;
+}
+
+.auth-reveal svg {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-field .field-error svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}

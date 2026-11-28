@@ -1,89 +1,36 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import useDocumentTitle from "../hooks/useDocumentTitle.js";
-import { useAuth } from "../contexts/AuthContext.jsx";
-import { useChallenges } from "../contexts/ChallengeContext.jsx";
-import ChallengeCard from "../components/Challenges/ChallengeCard.jsx";
-import VoiceAssistant from "../components/Gemini/VoiceAssistant.jsx";
-import "./Home.css";
+import useDocumentTitle from '../hooks/useDocumentTitle.js';
+import { useAuth } from '../contexts/AuthContext.jsx';
+import ActivityPanel from '../components/Hub/ActivityPanel.jsx';
+import LadderSpot from '../components/Hub/LadderSpot.jsx';
+import LiveRooms from '../components/Hub/LiveRooms.jsx';
+import RecentBattles from '../components/Hub/RecentBattles.jsx';
+import RecommendedRail from '../components/Hub/RecommendedRail.jsx';
+import SignedOutHub from '../components/Hub/SignedOutHub.jsx';
+import '../components/Hub/Hub.css';
 
+/**
+ * Battle hub (/). Signed in: live rooms lead, then what to solve next and the arena's activity;
+ * the right column holds your ladder spot and recent battles. Both columns end on one edge.
+ * Signed out: a compact pitch with real numbers.
+ */
 const Home = () => {
-  useDocumentTitle("Home - CDB");
+  useDocumentTitle('Battle hub - CDB');
   const { user } = useAuth();
-  const { challenges, isLoading } = useChallenges([]); // yaha per hook ke andar array nahi diya tha vo baad me de diya.
+
+  if (!user) return <SignedOutHub />;
+  const userId = user.id ?? user._id;
 
   return (
-    <div className="home-container">
-      <section className="hero-section">
-        <h1 className="hero-title">Code Debugging Battle</h1>
-        <p className="hero-subtitle">
-          Hone your coding skills by solving challenges and competing with
-          developers across the globe.
-        </p>
-        {!user && (
-          <div className="auth-buttons">
-            <Link to="/login" className="btn login-btn">
-              Login
-            </Link>
-            <Link to="/signup" className="btn signup-btn">
-              Join Now
-            </Link>
-          </div>
-        )}
-      </section>
-
-      <section className="featured-challenges">
-        <h2 className="section-title">🔥 Featured Challenges</h2>
-        {isLoading ? (
-          <div className="loading">Loading challenges...</div>
-        ) : (
-          <div className="challenges-grid">
-            {/* {challenges.slice(0, 3).map(challenge => ( */}
-            {/* upper vali line se error aa rahi thi isiliye niche vali line likhi hai. */}
-            {Array.isArray(challenges) &&
-              challenges
-                .slice(0, 3)
-                .map((challenge) => (
-                  <ChallengeCard key={challenge._id} challenge={challenge} />
-                ))}
-          </div>
-        )}
-        <Link to="/challenges" className="view-all">
-          View All Challenges →
-        </Link>
-      </section>
-
-      <section className="how-it-works">
-        <h2 className="section-title">🚀 How It Works</h2>
-        <div className="steps">
-          <div className="step">
-            <div className="step-number">1</div>
-            <h3 className="step-title">Take on Real Coding Challenges</h3>
-            <p>
-              Fix broken code snippets and sharpen your problem-solving skills
-              in a practical way.
-            </p>
-          </div>
-          <div className="step">
-            <div className="step-number">2</div>
-            <h3 className="step-title">Battle with Coders</h3>
-            <p>
-              Join exciting real-time multiplayer matches and climb your way to
-              the top.
-            </p>
-          </div>
-          <div className="step">
-            <div className="step-number">3</div>
-            <h3 className="step-title">Earn Rewards & Reputation</h3>
-            <p>
-              Get recognized on the leaderboard and build a strong coding
-              profile.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <VoiceAssistant />
+    <div className="hub">
+      <div className="hub-main">
+        <LiveRooms user={user} />
+        <RecommendedRail userId={userId} />
+        <ActivityPanel className="hub-grow" />
+      </div>
+      <aside className="hub-side" aria-label="You on the ladder">
+        <LadderSpot user={user} />
+        <RecentBattles username={user.username} className="hub-grow" />
+      </aside>
     </div>
   );
 };

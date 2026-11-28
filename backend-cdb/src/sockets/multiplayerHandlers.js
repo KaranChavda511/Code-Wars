@@ -1,34 +1,28 @@
 // src/sockets/multiplayerHandlers.js
+// Real-time side of multiplayer games. Clients only JOIN a game room here (after a membership
+// check); everything else (start, submissions, round results) is announced by the server from
+// the REST handlers and the round timers in services/gameTimers.js.
+import MultiplayerSession from "../models/multiplayerSession.models.js";
 import logger from "../utils/logger.js";
 
-const activeGameTimers = new Map();
+const isRoomId = (value) => typeof value === "string" && value.length > 0 && value.length <= 100;
+const fail = (socket, message) => socket.emit("gameError", { message });
 
-export default {
-  joinRoom: (socket) => (data) => {
-    const { roomId, username } = data;
-    socket.join(roomId);
-    logger.info(`${username} joined room ${roomId} via socket`);
-    socket.to(roomId).emit("playerJoined", { username });
-  },
-  startGame: (socket, io) => (data) => {
-    const { roomId, timerDuration } = data;
-    io.to(roomId).emit("gameStarted", { roomId, message: "Game has started" });
-    const duration = (timerDuration || 120) * 1000;
-    const timer = setTimeout(() => {
-      io.to(roomId).emit("challengeEnded", { roomId, message: "Challenge time ended" });
-      activeGameTimers.delete(roomId);
-    }, duration);
-    activeGameTimers.set(roomId, timer);
-  },
-  submitSolution: (socket, io) => (data) => {
-    const { roomId, username, code } = data;
-    io.to(roomId).emit("solutionSubmitted", { username, message: "Solution submitted" });
-    // In a complete implementation, code could be processed here.
-  },
-  cleanupGameTimer: (roomId) => {
-    if (activeGameTimers.has(roomId)) {
-      clearTimeout(activeGameTimers.get(roomId));
-      activeGameTimers.delete(roomId);
+export const registerMultiplayerHandlers = (io, socket) => {
+  const { userId, username } = socket.data;
+
+  socket.on("mpJoinRoom", async (payload) => {
+    try {
+      const roomId = payload?.roomId;
+      if (!isRoomId(roomId)) return fail(socket, "Invalid room");
+      if (socket.rooms.has(roomId)) return; // already joined (e.g. reconnect)
+      const isMember = await MultiplayerSession.exists({ roomId, "players.user": userId });
+      if (!isMember) return fail(socket, "Join the room first");
+      socket.join(roomId);
+      socket.to(roomId).emit("playerJoined", { roomId, username });
+    } catch (error) {
+      logger.error(`Socket mpJoinRoom failed: ${error.message}`);
+      fail(socket, "Server error");
     }
-  },
+  });
 };

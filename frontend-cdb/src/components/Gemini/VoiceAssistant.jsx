@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import API from "../../services/api.js";
+import { getErrorMessage } from "../../services/errors.js";
+import Icon from "../Shared/Icon.jsx";
 import "./VoiceAssistant.css";
 
 const STATUS = {
@@ -18,40 +20,6 @@ const STATUS_META = {
   [STATUS.ERROR]:     { label: "ERROR",     tone: "error"   },
 };
 
-/* — icons — */
-const MicIcon = (props) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
-    <rect x="9" y="2" width="6" height="12" rx="3" />
-    <path d="M5 11a7 7 0 0 0 14 0" />
-    <line x1="12" y1="18" x2="12" y2="22" />
-    <line x1="8" y1="22" x2="16" y2="22" />
-  </svg>
-);
-const StopIcon = (props) => (
-  <svg viewBox="0 0 24 24" {...props}>
-    <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
-  </svg>
-);
-const CloseIcon = (props) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" {...props}>
-    <line x1="6" y1="6" x2="18" y2="18" />
-    <line x1="18" y1="6" x2="6" y2="18" />
-  </svg>
-);
-const TrashIcon = (props) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
-    <path d="M4 7h16" />
-    <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
-    <path d="M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13" />
-  </svg>
-);
-const CornerArrow = (props) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
-    <path d="M5 12h14" />
-    <path d="M13 6l6 6-6 6" />
-  </svg>
-);
-
 /* — speech synthesis helper — */
 const speak = (text) => {
   if (!("speechSynthesis" in window)) return null;
@@ -69,6 +37,11 @@ const speak = (text) => {
   return u;
 };
 
+const getSpeechRecognition = () =>
+  typeof window === "undefined"
+    ? undefined
+    : window.SpeechRecognition || window.webkitSpeechRecognition;
+
 /* — time format — */
 const timestamp = (date = new Date()) =>
   date.toTimeString().slice(0, 8); // HH:MM:SS
@@ -77,50 +50,11 @@ const VoiceAssistant = () => {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(STATUS.IDLE);
   const [messages, setMessages] = useState([]);
-  const [supported, setSupported] = useState(true);
+  const [supported] = useState(() => Boolean(getSpeechRecognition()));
   const [errorMessage, setErrorMessage] = useState("");
 
   const recognitionRef = useRef(null);
   const logRef = useRef(null);
-
-  useEffect(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      setSupported(false);
-      return;
-    }
-    const recognition = new SR();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = "en-IN";
-
-    recognition.onstart = () => setStatus(STATUS.LISTENING);
-    recognition.onerror = (e) => {
-      setStatus(STATUS.ERROR);
-      setErrorMessage(e.error || "Speech recognition error");
-    };
-    recognition.onend = () => {
-      setStatus((s) => (s === STATUS.LISTENING ? STATUS.IDLE : s));
-    };
-    recognition.onresult = async (e) => {
-      const transcript = e.results[0][0].transcript;
-      pushMessage({ role: "user", content: transcript });
-      await callGemini(transcript);
-    };
-
-    recognitionRef.current = recognition;
-    return () => {
-      recognition.onstart = recognition.onerror = recognition.onend = recognition.onresult = null;
-      try { recognition.abort(); } catch {}
-      window.speechSynthesis?.cancel();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (logRef.current) {
-      logRef.current.scrollTop = logRef.current.scrollHeight;
-    }
-  }, [messages, status]);
 
   const pushMessage = (msg) =>
     setMessages((prev) => [...prev, { ...msg, time: timestamp() }]);
@@ -139,12 +73,62 @@ const VoiceAssistant = () => {
         setStatus(STATUS.IDLE);
       }
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || "Network error";
+      const msg = getErrorMessage(err, err.message || "Network error");
       pushMessage({ role: "assistant", content: msg, error: true });
       setErrorMessage(msg);
       setStatus(STATUS.ERROR);
     }
   };
+
+  // Recognition is set up once; this keeps its result handler on the latest render.
+  const onTranscript = useEffectEvent(async (transcript) => {
+    pushMessage({ role: "user", content: transcript });
+    await callGemini(transcript);
+  });
+
+  useEffect(() => {
+    const SR = getSpeechRecognition();
+    if (!SR) return;
+    const recognition = new SR();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-IN";
+
+    recognition.onstart = () => setStatus(STATUS.LISTENING);
+    recognition.onerror = (e) => {
+      setStatus(STATUS.ERROR);
+      setErrorMessage(e.error || "Speech recognition error");
+    };
+    recognition.onend = () => {
+      setStatus((s) => (s === STATUS.LISTENING ? STATUS.IDLE : s));
+    };
+    recognition.onresult = (e) => {
+      onTranscript(e.results[0][0].transcript);
+    };
+
+    recognitionRef.current = recognition;
+    return () => {
+      recognition.onstart = recognition.onerror = recognition.onend = recognition.onresult = null;
+      try { recognition.abort(); } catch { /* not running */ }
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (logRef.current) {
+      logRef.current.scrollTop = logRef.current.scrollHeight;
+    }
+  }, [messages, status]);
+
+  // Escape closes the panel, like any other popover.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const handleMicClick = () => {
     if (!recognitionRef.current) return;
@@ -181,21 +165,22 @@ const VoiceAssistant = () => {
 
   return (
     <>
-      {/* FAB */}
+      {/* Trigger lives in the top bar, so it never sits over page content. */}
       <button
         type="button"
         className={[
-          "va-fab",
-          open && "va-fab--open",
-          status === STATUS.LISTENING && "va-fab--live",
+          "va-trigger",
+          open && "is-open",
+          status === STATUS.LISTENING && "is-live",
         ].filter(Boolean).join(" ")}
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? "Close assistant" : "Open assistant"}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        title="Voice assistant"
       >
-        <span className="va-fab__inner">
-          {open ? <CloseIcon className="va-fab__icon" /> : <MicIcon className="va-fab__icon" />}
-        </span>
-        {!open && status === STATUS.LISTENING && <span className="va-fab__beacon" />}
+        <Icon name="mic" />
+        <span className="va-trigger__label">Ask AI</span>
+        {status === STATUS.LISTENING && <span className="va-trigger__beacon" aria-hidden="true" />}
       </button>
 
       {/* Panel */}
@@ -207,7 +192,7 @@ const VoiceAssistant = () => {
               <span className="va-head__rule" aria-hidden="true" />
               <div>
                 <div className="va-head__name">
-                  CDB <span className="va-head__italic">AI</span>
+                  CDB assistant
                 </div>
                 <div className="va-head__meta">
                   <span className={`va-status va-status--${meta.tone}`}>
@@ -226,7 +211,7 @@ const VoiceAssistant = () => {
               onClick={() => setOpen(false)}
               aria-label="Close panel"
             >
-              <CloseIcon className="va-iconbtn__icon" />
+              <Icon name="x" className="va-iconbtn__icon" />
             </button>
           </header>
 
@@ -234,7 +219,6 @@ const VoiceAssistant = () => {
           <div className="va-log" ref={logRef}>
             {messages.length === 0 ? (
               <div className="va-empty">
-                <div className="va-empty__eyebrow">TRANSCRIPT</div>
                 <h3 className="va-empty__title">Awaiting input.</h3>
                 <p className="va-empty__body">
                   Press the microphone below and speak naturally. Each turn is
@@ -299,8 +283,8 @@ const VoiceAssistant = () => {
               aria-label={status === STATUS.LISTENING ? "Stop" : "Start"}
             >
               {status === STATUS.LISTENING
-                ? <StopIcon className="va-mic__icon" />
-                : <MicIcon className="va-mic__icon" />}
+                ? <Icon name="stop" className="va-mic__icon" />
+                : <Icon name="mic" className="va-mic__icon" />}
             </button>
 
             <div className="va-foot__hint">
@@ -316,7 +300,7 @@ const VoiceAssistant = () => {
                   : "Tap to speak"}
               </div>
               <div className="va-foot__sub">
-                <CornerArrow className="va-foot__arrow" />
+                <Icon name="arrowRight" className="va-foot__arrow" />
                 {messageCount === 0 ? "First turn" : `Turn ${messageCount + 1}`}
               </div>
             </div>
@@ -329,7 +313,7 @@ const VoiceAssistant = () => {
               aria-label="Clear transcript"
               title="Clear transcript"
             >
-              <TrashIcon className="va-iconbtn__icon" />
+              <Icon name="trash" className="va-iconbtn__icon" />
             </button>
           </footer>
         </section>

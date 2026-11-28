@@ -1,0 +1,341 @@
+/* Arena HUD: 72 px bar (--nav-h), sticky. Desktop 1024–2560: labels fold away as it narrows. */
+
+.hud {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 22px;
+  height: var(--nav-h);
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.hud-logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.hud-logo:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: 4px;
+}
+
+.hud-logo-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow:
+    inset 0 1px 0 var(--accent-highlight),
+    0 2px 0 var(--accent-edge);
+  transition: transform var(--dur-press) var(--ease-press);
+}
+
+.hud-logo:active .hud-logo-mark {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 var(--accent-highlight);
+}
+
+.hud-logo-mark svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* One control height: every HUD item is 44 px on the bar's centre line (lip shadows sit outside). */
+.hud-right .btn {
+  --btn-h: 44px;
+}
+
+.hud-right .va-trigger {
+  height: 44px;
+  padding: 0 14px 0 12px;
+  border-color: var(--border-strong);
+  border-radius: 12px;
+}
+
+.hud-logo-word {
+  font: 800 19px/1 var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.hud-tabs {
+  flex: none;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 13px;
+}
+
+.hud-tabs .hud-tab {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.hud-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 236px;
+  height: 44px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 500 14.5px/1 var(--font-ui);
+  box-shadow: inset 0 1px 2px var(--well);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.hud-search:hover {
+  border-color: var(--subtle);
+  color: var(--text);
+}
+
+.hud-search:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: 2px;
+}
+
+.hud-search > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.hud-search-lbl {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.hud-pending {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hud-pu {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.hud-pu-slot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 9px;
+  color: var(--subtle);
+}
+
+.hud-pu-slot:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: 2px;
+}
+
+.hud-pu-slot svg {
+  width: 18px;
+  height: 18px;
+}
+
+.hud-pu-lbl {
+  display: grid;
+  gap: 4px;
+  line-height: 1;
+}
+
+.hud-pu-lbl b {
+  font: 700 15px/1 var(--font-display);
+}
+
+.hud-pu-lbl span {
+  color: var(--subtle);
+  font: 600 10px/1 var(--font-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hud-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  height: 44px;
+  padding: 0 4px;
+}
+
+.hud-score b {
+  font: 700 22px/1 var(--font-display);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-score > span {
+  color: var(--subtle);
+  font: 600 10.5px/1 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hud .ui-tier[data-variant='badge'] {
+  cursor: default;
+}
+
+.hud .ui-tier:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: 2px;
+}
+
+.hud-avatar {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-press);
+}
+
+.hud-avatar:hover .ui-avatar {
+  background: var(--live-hover);
+}
+
+.hud-avatar:active {
+  transform: translateY(1px);
+}
+
+.hud-avatar:focus-visible {
+  outline: 2px solid var(--live-text);
+  outline-offset: 2px;
+}
+
+.hud-avatar[data-state='open'] .ui-avatar {
+  background: var(--live-hover);
+}
+
+/* Narrower desktops: shorten the pill, then fold tab and power-up labels (names stay for AT). */
+@media (max-width: 1500px) {
+  .hud {
+    gap: 16px;
+  }
+
+  .hud-search {
+    width: 180px;
+  }
+
+  .hud-tabs .hud-tab {
+    padding: 0 13px;
+  }
+
+  .hud-right {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1340px) {
+  .hud-tab-label,
+  .hud-pu-lbl span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hud-tabs .hud-tab {
+    padding: 0 13px;
+  }
+}
+
+@media (max-width: 1140px) {
+  .hud {
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .hud-logo-word {
+    display: none;
+  }
+
+  .hud-search {
+    width: auto;
+  }
+
+  .hud-search-lbl {
+    display: none;
+  }
+
+  .hud-pu {
+    gap: 6px;
+  }
+
+  .hud-pu-slot {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* Labels never wrap; below 1420 px the assistant and power-up labels fold first. */
+.hud-right .va-trigger,
+.hud-pu-lbl span {
+  white-space: nowrap;
+}
+
+@media (max-width: 1419px) {
+  .hud-right .va-trigger__label,
+  .hud-pu-lbl span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hud-right .va-trigger {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+}

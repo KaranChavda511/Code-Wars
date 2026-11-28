@@ -1,134 +1,69 @@
-import React,{ useContext, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext.jsx';
+import useChallengeQuery from '../hooks/useChallengeQuery.js';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
-import { useChallenges } from '../contexts/ChallengeContext.jsx';
-import ChallengeView from '../components/Challenges/ChallengeView.jsx';
-import LoadingSpinner from '../components/Shared/LoadingSpinner.jsx';
-import './ChallengePage.css';
+import { describeLoadError } from '../services/errors.js';
+import ChallengeWorkspace from '../components/Workspace/ChallengeWorkspace.jsx';
+import Button from '../components/ui/button.jsx';
+import { Link } from 'react-router-dom';
+import Skeleton from '../components/ui/skeleton.jsx';
+import { EmptyState, ErrorState } from '../components/ui/states.jsx';
+import '../components/Workspace/Workspace.css';
 
-// const ChallengePage = () => {
-//   const { id } = useParams();
-//   console.log("Challenge ID from route:", id);
-//   const { currentChallenge, getChallengeById, isLoading } = useChallenges();
+/** The workspace's frame while the challenge loads (only on a cold visit: the list prefetches it). */
+const WorkspaceSkeleton = () => (
+  <div className="ws" aria-busy="true" aria-label="Loading challenge">
+    <div className="ws-bar">
+      <Skeleton width={40} height={40} radius={11} />
+      <Skeleton width={220} height={30} />
+      <span className="ws-sp" />
+      <Skeleton width={260} height={40} radius={11} />
+    </div>
+    <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '32% 1fr', gap: 12, minHeight: 0 }}>
+      <Skeleton height="100%" radius={18} />
+      <Skeleton height="100%" radius={18} />
+    </div>
+  </div>
+);
 
-//   // console.log("Challenge ID:", id);
-
-//   useEffect(() => {
-//     if (!id) return; // 🔒 Prevent API call if ID is undefined
-//     getChallengeById(id);
-//   // }, [id, getChallengeById]);
-//   }, [id]);
-
-  // useDocumentTitle(
-  //   currentChallenge 
-  //     ? `${currentChallenge.title} - CDB` 
-  //     : 'Challenge - CDB'
-  // );
-
-//   if (!id) return <div>❌ Challenge ID not provided</div>;
-//   if (isLoading) return <LoadingSpinner />;
-//   if (!currentChallenge) return <div>Challenge not found</div>;
-
-//   console.log(currentChallenge)
-
-//   return (
-//     <div className="challenge-page">
-//       <ChallengeView challenge={currentChallenge} />
-//     </div>
-//   );
-// };
-
-// export default ChallengePage;
-
-
-
-
-
-
-// upper vale code se ek hi challenge load ho raha tha but now niche vale code se saare challenges load ho rahe hai.
-
-
-// import React, { useEffect } from 'react';
-// import useDocumentTitle from '../hooks/useDocumentTitle.js';
-// import { useChallenges } from '../contexts/ChallengeContext.jsx';
-// import ChallengeView from '../components/Challenges/ChallengeView.jsx';
-// import LoadingSpinner from '../components/Shared/LoadingSpinner.jsx';
-// import './ChallengePage.css';
-
-// const ChallengePage = () => {
-//   const { challenges, fetchChallenges, isLoading } = useChallenges();
-
-//   useEffect(() => {
-//     fetchChallenges();
-//   }, []);
-
-//   useDocumentTitle('All Challenges - CDB');
-
-//   if (isLoading) return <LoadingSpinner />;
-//   if (!challenges || challenges.length === 0) return <div>No challenges found</div>;
-
-//   return (
-//     <div className="challenge-page">
-//       {challenges.map((challenge) => (
-//         <ChallengeView key={challenge._id} challenge={challenge} />
-//       ))}
-//     </div>
-//   );
-// };
-
-// export default ChallengePage;
-
-
-
-
-// // this code writtenafter splitting challengePage.jsx into AllChallengeList.jsx and ChallengePage.jsx
-// const ChallengePage = () => {
-//   const { id } = useParams();
-//   const { getChallengeById } = useChallenges();
-
-//   const currentChallenge = getChallengeById(id);
-
-//   useEffect(() => {
-//     // console.log("Challenge ID from route:", id);
-//   }, [id]);
-
-//   if (!currentChallenge) return <div>Challenge not found</div>;
-
-//   return <ChallengeView challenge={currentChallenge} />;
-// };
-
-// export default ChallengePage;
-
-
-
-
-
+/** /challenges/:id: one challenge in the workspace. */
 const ChallengePage = () => {
   const { id } = useParams();
-  const { getChallengeById } = useChallenges(); // ✅ using custom hook
-  const [challenge, setChallenge] = useState(null);
-  
-  
-  useEffect(() => {
-    const fetchChallenge = async () => {
-      try {
-        console.log("Fetching challenge... : ")
-        const data = await getChallengeById(id);
-        setChallenge(data);
-        
-      } catch (err) {
-        console.error("Failed to fetch challenge:", err);
-      }
-    };
+  const { user, isLoading: checkingSession } = useAuth();
+  const query = useChallengeQuery(id);
+  const challenge = query.data;
+  useDocumentTitle(challenge ? `${challenge.title} - CDB` : 'Challenge - CDB');
 
-    fetchChallenge();
-  }, [id, getChallengeById]);
+  // Also wait for a stored session to be checked, so a signed-in player never sees the signed-out toolbar flash.
+  if (query.isPending || checkingSession) return <WorkspaceSkeleton />;
 
-  
+  if (query.isError) {
+    return (
+      <div className="page">
+        <ErrorState title="Challenge did not load" description={describeLoadError(query.error, 'Failed to load this challenge')} onRetry={() => query.refetch()} retrying={query.isFetching} />
+      </div>
+    );
+  }
 
-  if (!challenge) return <div>Loading challenge...</div>;
+  if (!challenge) {
+    return (
+      <div className="page">
+        <EmptyState
+          icon="search"
+          title="Challenge not found"
+          description="The link may be wrong, or it was removed."
+          action={
+            <Button as={Link} to="/challenges" variant="primary" size="md" icon="target">
+              Browse challenges
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
-  return <ChallengeView challenge={challenge} />;
+  // Keyed by challenge and user: a skip or a sign-in starts a fresh session (draft, hints).
+  return <ChallengeWorkspace key={`${challenge._id}:${user?.id ?? user?._id ?? 'anon'}`} challenge={challenge} />;
 };
 
 export default ChallengePage;

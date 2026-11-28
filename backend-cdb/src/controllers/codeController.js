@@ -1,52 +1,23 @@
 // src/controllers/codeController.js
+import Challenge, { toPublicChallenge } from "../models/challenge.models.js";
 import { executeSolution } from "../services/codeExecutor.js";
-import Challenge from "../models/challenge.models.js";
-import logger from "../utils/logger.js";
+import { notFound } from "../utils/httpError.js";
 
-const codeLogger = logger.child({ label: "controllers/CodeController.js" });
-
+/** "Run" button: executes against the PUBLIC test cases only, so hidden ones stay secret. */
 export const runCode = async (req, res) => {
-  try {
-    const { code, challengeId } = req.body;
+  const { code, challengeId } = req.body;
+  const challenge = await Challenge.findById(challengeId).lean();
+  if (!challenge) throw notFound("Challenge not found");
 
-    if (!code) {
-      codeLogger.warn("Missing code in request.");
-      return res.status(400).json({ message: "Code is required" });
-    }
-    if (!challengeId) {
-      codeLogger.warn("Missing challengeId in request.");
-      return res.status(400).json({ message: "Challenge ID is required" });
-    }
-
-    const challenge = await Challenge.findById(challengeId);
-    if (!challenge) {
-      codeLogger.warn(`Challenge not found: ${challengeId}`);
-      return res.status(404).json({ message: "Challenge not found" });
-    }
-
-    const result = await executeSolution(code, challenge);
-
-    if (result.success) {
-      codeLogger.info(`Code passed for challenge ${challengeId}`);
-      return res.status(200).json({
-        success: true,
-        message: "Correct Output ✅",
-        output: result.output,
-        correct: true,
-        testResults: result.testResults,
-      });
-    } else {
-      codeLogger.warn(`Code failed for challenge ${challengeId}`);
-      return res.status(200).json({
-        success: false,
-        message: "Incorrect Output ❌",
-        output: result.output,
-        correct: false,
-        testResults: result.testResults,
-      });
-    }
-  } catch (error) {
-    codeLogger.error(`Unexpected error in runCode: ${error.message}`, { stack: error.stack });
-    return res.status(500).json({ message: "Internal Server Error", error: error.message });
-  }
+  const result = await executeSolution(code, toPublicChallenge(challenge), { userId: req.user.id });
+  res.status(200).json({
+    success: result.success,
+    correct: result.success,
+    message: result.success ? "Correct Output ✅" : "Incorrect Output ❌",
+    passedCount: result.passedCount,
+    totalTests: result.totalTests,
+    output: result.output,
+    error: result.error,
+    testResults: result.testResults,
+  });
 };
